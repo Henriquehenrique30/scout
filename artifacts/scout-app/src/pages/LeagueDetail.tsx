@@ -1,6 +1,6 @@
 import { Link, useLocation, useParams } from "wouter";
-import { useState } from "react";
-import { ArrowLeft, Pencil, Upload, Globe, Users, ChevronDown } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowLeft, FileUp, Pencil, Upload, Globe, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +25,24 @@ export default function LeagueDetail() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [csvData, setCsvData] = useState("");
+  const [csvFileName, setCsvFileName] = useState("");
   const [showCsv, setShowCsv] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (ev) => setCsvData((ev.target?.result as string) ?? "");
+    reader.readAsText(file, "UTF-8");
+  };
+
+  const clearFile = () => {
+    setCsvData("");
+    setCsvFileName("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const handleImport = () => {
     if (!csvData.trim()) return;
@@ -35,6 +52,7 @@ export default function LeagueDetail() {
         onSuccess: (result) => {
           toast({ title: `${result.imported} jogadores importados` });
           setCsvData("");
+          setCsvFileName("");
           setShowCsv(false);
           queryClient.invalidateQueries({ queryKey: getGetLeagueQueryKey(numId) });
         },
@@ -99,18 +117,48 @@ export default function LeagueDetail() {
             <CardTitle className="text-sm">Importar Jogadores via CSV (Wyscout)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+
+            {/* File status or drop zone */}
+            {csvFileName ? (
+              <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-background px-3 py-2">
+                <FileUp className="w-4 h-4 text-primary shrink-0" />
+                <span className="text-sm flex-1 truncate text-primary font-medium">{csvFileName}</span>
+                <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-primary/30 hover:border-primary/60 hover:bg-primary/5 transition-colors py-4 text-muted-foreground"
+              >
+                <FileUp className="w-5 h-5" />
+                <span className="text-sm font-medium">Clique para selecionar o arquivo .csv</span>
+                <span className="text-xs">ou cole o conteudo abaixo</span>
+              </button>
+            )}
+
             <Textarea
               data-testid="textarea-import-csv"
               value={csvData}
-              onChange={(e) => setCsvData(e.target.value)}
+              onChange={(e) => { setCsvData(e.target.value); setCsvFileName(""); }}
               placeholder="Player,Position,Team,Age,Nationality,..."
-              className="font-mono text-xs h-36"
+              className="font-mono text-xs h-28"
             />
             <div className="flex gap-2">
               <Button size="sm" onClick={handleImport} disabled={importCsv.isPending || !csvData.trim()}>
                 {importCsv.isPending ? "Importando..." : "Importar"}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setShowCsv(false)}>Cancelar</Button>
+              <Button size="sm" variant="outline" onClick={() => { setShowCsv(false); clearFile(); }}>Cancelar</Button>
             </div>
           </CardContent>
         </Card>

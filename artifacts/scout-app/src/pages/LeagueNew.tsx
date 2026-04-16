@@ -2,8 +2,8 @@ import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useState } from "react";
-import { ArrowLeft, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowLeft, FileUp, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -27,6 +27,25 @@ type FormData = z.infer<typeof schema>;
 export default function LeagueNew() {
   const [, setLocation] = useLocation();
   const [csvData, setCsvData] = useState("");
+  const [csvFileName, setCsvFileName] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setCsvData((ev.target?.result as string) ?? "");
+    };
+    reader.readAsText(file, "UTF-8");
+  };
+
+  const clearFile = () => {
+    setCsvData("");
+    setCsvFileName("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
   const createLeague = useCreateLeague();
   const importCsv = useImportLeagueCsv();
   const queryClient = useQueryClient();
@@ -150,18 +169,46 @@ export default function LeagueNew() {
               )} />
 
               {type === "wyscout" && (
-                <div className="border rounded-lg p-4 bg-muted/30 space-y-2">
-                  <div className="flex items-center gap-2 mb-2">
+                <div className="border rounded-lg p-4 bg-muted/30 space-y-3">
+                  <div className="flex items-center gap-2">
                     <Upload className="w-4 h-4 text-muted-foreground" />
                     <p className="text-sm font-medium">Importar Dados Wyscout (CSV)</p>
                   </div>
-                  <p className="text-xs text-muted-foreground">Cole o conteudo do arquivo CSV exportado do Wyscout</p>
+
+                  {/* File picker */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                  {csvFileName ? (
+                    <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2">
+                      <FileUp className="w-4 h-4 text-primary shrink-0" />
+                      <span className="text-sm flex-1 truncate text-primary font-medium">{csvFileName}</span>
+                      <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors py-5 text-muted-foreground"
+                    >
+                      <FileUp className="w-5 h-5" />
+                      <span className="text-sm font-medium">Clique para selecionar o arquivo .csv</span>
+                      <span className="text-xs">ou cole o conteudo abaixo</span>
+                    </button>
+                  )}
+
                   <Textarea
                     data-testid="textarea-csv-data"
                     value={csvData}
-                    onChange={(e) => setCsvData(e.target.value)}
+                    onChange={(e) => { setCsvData(e.target.value); setCsvFileName(""); }}
                     placeholder="Player,Position,Team,Age,..."
-                    className="font-mono text-xs h-36"
+                    className="font-mono text-xs h-28"
                   />
                 </div>
               )}
