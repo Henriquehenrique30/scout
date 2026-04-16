@@ -1,0 +1,33 @@
+Tenho em mente criar um site/aplicação via web para o departamento de scout de um clube de futebol.
+
+Abaixo irei descrever cada ponto dessa aplicação.
+
+1) Página Home:
+
+Preciso que informe total de ligas monitoradas, com dados do wyscout (será inserido posteriormente através de um arquivo.csv)
+
+outra box com o total de atletas monitoradados
+
+na sequencia 3 box com os ultimos atletas registrados no banco de dados.
+
+abaixo dessas box, criar uma lista com a base de ligas e logo em seguida mostrar a lista de ligas que já foram incluídas no scout (com dados do wyscout).
+
+ao lado listar os atletas com a tag monitorados (jogadores que deveriam ser contratados).
+
+ao lado para fechar uma pipeline de contratação, saber como esta a situação perante as negociações e aprovação da diretória.
+
+na home em algum lugar na tela (preciso de sua sugestão), a informação de quantos atletas monitorados e nossos estão com cotrato vencendo. (essa informação de contrato sera inserida no formulario de cadsatro do jogador.)
+
+2) sidebar esquerdo:
+
+além do Home que será a primeira da sidebar, vamos para seguintes.
+
+Ligas: preciso que cria um subtítulo com uma fonte menor escrito ligas wyscout.
+
+na página de ligas preciso que seja dividas pelo pais, nome da liga e a possibilidade de inserir logo da competição atráves de url, bem como no formulario inserir os dados dessa liga atraves do arquivo .csv, preciso também um botão de editar principalmente quando for atualizar os dados, nessa página preciso tbm criar um formulario de cadstro de ligas. Ao clicar no box dessas ligas ou como preferir preciso ser direcionado para os dados que foram feitos uploads anteriormente.
+
+agora abaixo de ligas no sidebar, criar Base de jogadores, na qual vai mostrar todos os jogadores inseridos atraves de upload os dados.
+
+a respeito dos dados serão todos com as mesmas colunas e vou precisar dividir o grupo dos kpi como Ataque, Criação, 1x1, Defesa, Goleiro, Disciplina. (não se preocupe que eu direi quais kpi estarão em cada grupo).
+
+esse é só o inicio gostaria de ver como ficou, ainda temos um caminho longo !

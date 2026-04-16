@@ -3,20 +3,28 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Football Scout Department API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: leagues
+    description: League management
+  - name: players
+    description: Player management
+  - name: pipeline
+    description: Recruitment pipeline
+  - name: dashboard
+    description: Dashboard summaries
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +32,338 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /leagues:
+    get:
+      operationId: listLeagues
+      tags: [leagues]
+      summary: List all leagues
+      parameters:
+        - name: country
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [base, wyscout]
+      responses:
+        "200":
+          description: List of leagues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/League"
+    post:
+      operationId: createLeague
+      tags: [leagues]
+      summary: Create a league
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLeagueBody"
+      responses:
+        "201":
+          description: League created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/League"
+
+  /leagues/{id}:
+    get:
+      operationId: getLeague
+      tags: [leagues]
+      summary: Get a league by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: League details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeagueWithPlayers"
+        "404":
+          description: Not found
+    put:
+      operationId: updateLeague
+      tags: [leagues]
+      summary: Update a league
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLeagueBody"
+      responses:
+        "200":
+          description: League updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/League"
+    delete:
+      operationId: deleteLeague
+      tags: [leagues]
+      summary: Delete a league
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /leagues/{id}/import-csv:
+    post:
+      operationId: importLeagueCsv
+      tags: [leagues]
+      summary: Import players CSV for a league
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportCsvBody"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /players:
+    get:
+      operationId: listPlayers
+      tags: [players]
+      summary: List all players
+      parameters:
+        - name: leagueId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [scouted, monitored, our_player]
+        - name: position
+          in: query
+          schema:
+            type: string
+        - name: contractExpiring
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+    post:
+      operationId: createPlayer
+      tags: [players]
+      summary: Create a player
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlayerBody"
+      responses:
+        "201":
+          description: Player created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+
+  /players/{id}:
+    get:
+      operationId: getPlayer
+      tags: [players]
+      summary: Get a player by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Player details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "404":
+          description: Not found
+    put:
+      operationId: updatePlayer
+      tags: [players]
+      summary: Update a player
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlayerBody"
+      responses:
+        "200":
+          description: Player updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+    delete:
+      operationId: deletePlayer
+      tags: [players]
+      summary: Delete a player
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /pipeline:
+    get:
+      operationId: listPipeline
+      tags: [pipeline]
+      summary: List pipeline entries
+      responses:
+        "200":
+          description: Pipeline entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PipelineEntry"
+    post:
+      operationId: createPipelineEntry
+      tags: [pipeline]
+      summary: Create or update a pipeline entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePipelineEntryBody"
+      responses:
+        "201":
+          description: Entry created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineEntry"
+
+  /pipeline/{id}:
+    put:
+      operationId: updatePipelineEntry
+      tags: [pipeline]
+      summary: Update a pipeline entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePipelineEntryBody"
+      responses:
+        "200":
+          description: Entry updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineEntry"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Summary statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/expiring-contracts:
+    get:
+      operationId: getExpiringContracts
+      tags: [dashboard]
+      summary: Get players with expiring contracts
+      responses:
+        "200":
+          description: List of players with expiring contracts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+
+  /dashboard/recent-players:
+    get:
+      operationId: getRecentPlayers
+      tags: [dashboard]
+      summary: Get recently registered players
+      responses:
+        "200":
+          description: Recent players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +374,315 @@ components:
       required:
         - status
 
+    League:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        country:
+          type: string
+        type:
+          type: string
+          enum: [base, wyscout]
+        logoUrl:
+          type: string
+          nullable: true
+        season:
+          type: string
+          nullable: true
+        playerCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - country
+        - type
+        - playerCount
+        - createdAt
+        - updatedAt
+
+    LeagueWithPlayers:
+      allOf:
+        - $ref: "#/components/schemas/League"
+        - type: object
+          properties:
+            players:
+              type: array
+              items:
+                $ref: "#/components/schemas/Player"
+          required:
+            - players
+
+    CreateLeagueBody:
+      type: object
+      properties:
+        name:
+          type: string
+        country:
+          type: string
+        type:
+          type: string
+          enum: [base, wyscout]
+        logoUrl:
+          type: string
+          nullable: true
+        season:
+          type: string
+          nullable: true
+      required:
+        - name
+        - country
+        - type
+
+    ImportCsvBody:
+      type: object
+      properties:
+        csvData:
+          type: string
+          description: Raw CSV content as string
+      required:
+        - csvData
+
+    ImportResult:
+      type: object
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: string
+      required:
+        - imported
+        - skipped
+        - errors
+
+    Player:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nationality:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        age:
+          type: integer
+          nullable: true
+        leagueId:
+          type: integer
+          nullable: true
+        leagueName:
+          type: string
+          nullable: true
+        club:
+          type: string
+          nullable: true
+        contractUntil:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [scouted, monitored, our_player]
+        marketValue:
+          type: number
+          nullable: true
+        photoUrl:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        kpiAttack:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiCreation:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpi1x1:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiDefense:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiGoalkeeper:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiDiscipline:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - status
+        - createdAt
+        - updatedAt
+
+    CreatePlayerBody:
+      type: object
+      properties:
+        name:
+          type: string
+        nationality:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        age:
+          type: integer
+          nullable: true
+        leagueId:
+          type: integer
+          nullable: true
+        club:
+          type: string
+          nullable: true
+        contractUntil:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [scouted, monitored, our_player]
+        marketValue:
+          type: number
+          nullable: true
+        photoUrl:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        kpiAttack:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiCreation:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpi1x1:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiDefense:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiGoalkeeper:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+        kpiDiscipline:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+      required:
+        - name
+        - status
+
+    PipelineEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        stage:
+          type: string
+          enum: [interest, contact, negotiation, board_approval, signed, rejected]
+        notes:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - playerId
+        - playerName
+        - stage
+        - updatedAt
+
+    CreatePipelineEntryBody:
+      type: object
+      properties:
+        playerId:
+          type: integer
+        stage:
+          type: string
+          enum: [interest, contact, negotiation, board_approval, signed, rejected]
+        notes:
+          type: string
+          nullable: true
+      required:
+        - playerId
+        - stage
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalWyscoutLeagues:
+          type: integer
+        totalBaseLeagues:
+          type: integer
+        totalPlayers:
+          type: integer
+        monitoredPlayers:
+          type: integer
+        ourPlayers:
+          type: integer
+        expiringContractsCount:
+          type: integer
+        pipelineByStage:
+          type: object
+          additionalProperties:
+            type: integer
+      required:
+        - totalWyscoutLeagues
+        - totalBaseLeagues
+        - totalPlayers
+        - monitoredPlayers
+        - ourPlayers
+        - expiringContractsCount
+        - pipelineByStage
