@@ -9,13 +9,14 @@ import { Input } from "@/components/ui/input";
 import { useGetLeague, getGetLeagueQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { KPI_GROUPS, KpiFilters, getKpi, getPositionStyle, STATUS_LABELS } from "@/lib/scout-config";
+import { KPI_GROUPS, KpiFilters, getKpi, getPositionStyle, STATUS_LABELS, primaryPosition } from "@/lib/scout-config";
 
 function PositionBadge({ position }: { position: string | null }) {
-  const { className } = getPositionStyle(position);
+  const primary = primaryPosition(position);
+  const { className } = getPositionStyle(primary);
   return (
     <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${className}`}>
-      {position ?? "—"}
+      {primary ?? "—"}
     </span>
   );
 }
@@ -87,6 +88,7 @@ export default function LeagueDetail() {
   const [xlsxFile, setXlsxFile] = useState<File | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [nameSearch, setNameSearch] = useState("");
@@ -107,9 +109,10 @@ export default function LeagueDetail() {
     try {
       const fd = new FormData();
       fd.append("file", xlsxFile);
-      const res = await fetch(`/api/leagues/${numId}/import-xlsx`, { method: "POST", body: fd });
+      const url = `/api/leagues/${numId}/import-xlsx${replaceExisting ? "?replace=true" : ""}`;
+      const res = await fetch(url, { method: "POST", body: fd });
       const result = await res.json();
-      toast({ title: `${result.imported ?? 0} jogadores importados` });
+      toast({ title: `${result.imported ?? 0} jogadores importados${result.skipped ? `, ${result.skipped} ignorados` : ""}` });
       clearFile();
       setShowImport(false);
       queryClient.invalidateQueries({ queryKey: getGetLeagueQueryKey(numId) });
@@ -142,7 +145,7 @@ export default function LeagueDetail() {
 
   const allPositions = useMemo(() => {
     const set = new Set<string>();
-    (league?.players ?? []).forEach((p) => { if (p.position) set.add(p.position); });
+    (league?.players ?? []).forEach((p) => { const pp = primaryPosition(p.position); if (pp) set.add(pp); });
     return Array.from(set).sort();
   }, [league?.players]);
 
@@ -155,7 +158,7 @@ export default function LeagueDetail() {
   const filteredPlayers = useMemo(() => {
     let list = league?.players ?? [];
     if (nameSearch) list = list.filter((p) => p.name.toLowerCase().includes(nameSearch.toLowerCase()));
-    if (positionsFilter.length > 0) list = list.filter((p) => p.position && positionsFilter.includes(p.position));
+    if (positionsFilter.length > 0) list = list.filter((p) => { const pp = primaryPosition(p.position); return pp && positionsFilter.includes(pp); });
     if (activeGroup) {
       for (const field of activeGroup.fields) {
         const f = kpiFilters[field.key];
@@ -251,9 +254,18 @@ export default function LeagueDetail() {
                 <span className="text-xs">Arquivo exportado do Wyscout com os KPIs dos jogadores</span>
               </button>
             )}
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-muted-foreground select-none">
+              <input
+                type="checkbox"
+                className="rounded"
+                checked={replaceExisting}
+                onChange={(e) => setReplaceExisting(e.target.checked)}
+              />
+              Apagar jogadores existentes e reimportar (atualiza Clube, Pé, Min., Part.)
+            </label>
             <div className="flex gap-2">
-              <Button size="sm" onClick={handleImport} disabled={importing || !xlsxFile}>{importing ? "Importando..." : "Importar"}</Button>
-              <Button size="sm" variant="outline" onClick={() => { setShowImport(false); clearFile(); }}>Cancelar</Button>
+              <Button size="sm" onClick={handleImport} disabled={importing || !xlsxFile}>{importing ? "Importando..." : (replaceExisting ? "Reimportar" : "Importar")}</Button>
+              <Button size="sm" variant="outline" onClick={() => { setShowImport(false); clearFile(); setReplaceExisting(false); }}>Cancelar</Button>
             </div>
           </CardContent>
         </Card>
@@ -362,6 +374,7 @@ export default function LeagueDetail() {
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Posição</th>
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Clube</th>
                     <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Idade</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Pé</th>
                     <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Min.</th>
                     <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Part.</th>
                     <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Status</th>
@@ -387,6 +400,7 @@ export default function LeagueDetail() {
                         <td className="px-4 py-2.5"><PositionBadge position={p.position ?? null} /></td>
                         <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{p.club ?? "—"}</td>
                         <td className="px-4 py-2.5 text-center text-muted-foreground">{p.age ?? "—"}</td>
+                        <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.foot as string | null) ?? "—"}</td>
                         <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.minutesPlayed as number | null) ?? "—"}</td>
                         <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.matchesPlayed as number | null) ?? "—"}</td>
                         <td className="px-4 py-2.5">

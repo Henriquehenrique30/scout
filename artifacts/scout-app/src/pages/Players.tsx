@@ -9,13 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useListPlayers, useDeletePlayer, getListPlayersQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { STATUS_LABELS, KPI_GROUPS, KpiFilters, getKpi, getPositionStyle } from "@/lib/scout-config";
+import { STATUS_LABELS, KPI_GROUPS, KpiFilters, getKpi, getPositionStyle, primaryPosition } from "@/lib/scout-config";
 
 function PositionBadge({ position }: { position: string | null }) {
-  const { className } = getPositionStyle(position);
+  const primary = primaryPosition(position);
+  const { className } = getPositionStyle(primary);
   return (
     <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${className}`}>
-      {position ?? "—"}
+      {primary ?? "—"}
     </span>
   );
 }
@@ -116,7 +117,8 @@ export default function Players() {
     const set = new Set<string>();
     (players ?? []).forEach((p) => {
       const status = (p as { status?: string | null }).status;
-      if (status && p.position) set.add(p.position);
+      const primary = primaryPosition(p.position);
+      if (status && primary) set.add(primary);
     });
     return Array.from(set).sort();
   }, [players]);
@@ -128,7 +130,7 @@ export default function Players() {
     });
 
     if (nameSearch) list = list.filter((p) => p.name.toLowerCase().includes(nameSearch.toLowerCase()));
-    if (positionsFilter.length > 0) list = list.filter((p) => p.position && positionsFilter.includes(p.position));
+    if (positionsFilter.length > 0) list = list.filter((p) => { const pp = primaryPosition(p.position); return pp && positionsFilter.includes(pp); });
 
     if (activeGroup) {
       for (const field of activeGroup.fields) {
@@ -285,6 +287,7 @@ export default function Players() {
                 <th className="text-left px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden md:table-cell">Clube</th>
                 <th className="text-left px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden lg:table-cell">Liga</th>
                 <th className="text-center px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Idade</th>
+                <th className="text-center px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden md:table-cell">Pé</th>
                 <th className="text-center px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden md:table-cell">Min.</th>
                 <th className="text-center px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden md:table-cell">Part.</th>
                 <th className="text-left px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Status</th>
@@ -307,6 +310,7 @@ export default function Players() {
                   <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap hidden md:table-cell">{p.club ?? "—"}</td>
                   <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap hidden lg:table-cell">{(p as { leagueName?: string | null }).leagueName ?? "—"}</td>
                   <td className="px-3 py-2.5 text-center text-muted-foreground">{p.age ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-center text-muted-foreground hidden md:table-cell">{(p as { foot?: string | null }).foot ?? "—"}</td>
                   <td className="px-3 py-2.5 text-center text-muted-foreground hidden md:table-cell">{(p as { minutesPlayed?: number | null }).minutesPlayed ?? "—"}</td>
                   <td className="px-3 py-2.5 text-center text-muted-foreground hidden md:table-cell">{(p as { matchesPlayed?: number | null }).matchesPlayed ?? "—"}</td>
                   <td className="px-3 py-2.5">

@@ -15,6 +15,7 @@ export const playersTable = pgTable("players", {
   marketValue: real("market_value"),
   photoUrl: text("photo_url"),
   notes: text("notes"),
+  foot: text("foot"),
   minutesPlayed: integer("minutes_played"),
   matchesPlayed: integer("matches_played"),
   kpiAttack: jsonb("kpi_attack"),

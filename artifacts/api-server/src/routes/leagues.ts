@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import * as XLSX from "xlsx";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, and, isNull } from "drizzle-orm";
 import { db, leaguesTable, playersTable } from "@workspace/db";
 import { CreateLeagueBody, ListLeaguesQueryParams } from "@workspace/api-zod";
 
@@ -161,6 +161,11 @@ router.post("/leagues/:id/import-xlsx", upload.single("file"), async (req, res):
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
 
+  const replace = req.query.replace === "true";
+  if (replace) {
+    await db.delete(playersTable).where(and(eq(playersTable.leagueId, id), isNull(playersTable.status)));
+  }
+
   let rows: Record<string, unknown>[];
   try {
     const wb = XLSX.read(req.file.buffer, { type: "buffer" });
@@ -180,7 +185,7 @@ router.post("/leagues/:id/import-xlsx", upload.single("file"), async (req, res):
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const name =
-      (row["Player"] ?? row["Name"] ?? row["Nome"] ?? row["Jogador"] ?? row["player"] ?? row["name"]) as string | null;
+      (row["Jogador"] ?? row["Player"] ?? row["Nome"] ?? row["Name"] ?? row["player"] ?? row["name"]) as string | null;
     if (!name || String(name).trim() === "") { skipped++; continue; }
 
     // Build KPI objects
@@ -204,8 +209,9 @@ router.post("/leagues/:id/import-xlsx", upload.single("file"), async (req, res):
         name: String(name).trim(),
         position: (row["Position"] ?? row["Posição"] ?? row["Posicao"] ?? row["position"] ?? null) as string | null,
         nationality: (row["Naturalidade"] ?? row["Nationality"] ?? row["Nacionalidade"] ?? row["nationality"] ?? null) as string | null,
-        age: toInt(row["Age"] ?? row["Idade"] ?? row["age"]),
+        age: toInt(row["Age"] ?? row["Idade"] ?? row["Idade"] ?? row["age"]),
         club: (row["Equipa"] ?? row["Team"] ?? row["Club"] ?? row["Clube"] ?? row["team"] ?? row["club"] ?? null) as string | null,
+        foot: (row["Pé"] ?? row["Pé preferido"] ?? row["Foot"] ?? row["foot"] ?? null) as string | null,
         leagueId: id,
         status: null,
         minutesPlayed: toInt(row["Minutos jogados:"] ?? row["Minutos jogados"] ?? row["Minutes played"] ?? row["Min"] ?? row["minutes"]),

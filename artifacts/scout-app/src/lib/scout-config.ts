@@ -103,3 +103,8 @@ export function getPositionStyle(pos: string | null): { className: string; dot: 
   }
   return { className: "bg-gray-100 text-gray-600", dot: "bg-gray-400" };
 }
+
+export function primaryPosition(pos: string | null | undefined): string | null {
+  if (!pos) return null;
+  return pos.split(",")[0].trim() || null;
+}
