@@ -18,6 +18,7 @@ const schema = z.object({
   name: z.string().min(1, "Nome obrigatorio"),
   country: z.string().min(1, "Pais obrigatorio"),
   type: z.enum(["base", "wyscout"]),
+  competitionLevel: z.enum(["base", "profissional"]),
   logoUrl: z.string().url("URL invalida").or(z.literal("")).optional(),
   season: z.string().optional(),
 });
@@ -35,7 +36,7 @@ export default function LeagueEdit() {
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", country: "", type: "base", logoUrl: "", season: "" },
+    defaultValues: { name: "", country: "", type: "base", competitionLevel: "profissional", logoUrl: "", season: "" },
   });
 
   useEffect(() => {
@@ -44,6 +45,7 @@ export default function LeagueEdit() {
         name: league.name,
         country: league.country,
         type: league.type as "base" | "wyscout",
+        competitionLevel: (league.competitionLevel ?? "profissional") as "base" | "profissional",
         logoUrl: league.logoUrl ?? "",
         season: league.season ?? "",
       });
@@ -52,7 +54,17 @@ export default function LeagueEdit() {
 
   const onSubmit = (data: FormData) => {
     updateLeague.mutate(
-      { id: numId, data: { name: data.name, country: data.country, type: data.type, logoUrl: data.logoUrl || null, season: data.season || null } },
+      {
+        id: numId,
+        data: {
+          name: data.name,
+          country: data.country,
+          type: data.type,
+          competitionLevel: data.competitionLevel,
+          logoUrl: data.logoUrl || null,
+          season: data.season || null,
+        },
+      },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListLeaguesQueryKey() });
@@ -94,7 +106,7 @@ export default function LeagueEdit() {
                 )} />
                 <FormField control={form.control} name="country" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Pais</FormLabel>
+                    <FormLabel>País</FormLabel>
                     <FormControl><Input {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -102,21 +114,41 @@ export default function LeagueEdit() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
+                <FormField control={form.control} name="competitionLevel" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nível da Competição</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="profissional">Profissional</SelectItem>
+                        <SelectItem value="base">Base</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
                 <FormField control={form.control} name="type" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Tipo</FormLabel>
+                    <FormLabel>Fonte de Dados</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="base">Base</SelectItem>
+                        <SelectItem value="base">Dados próprios</SelectItem>
                         <SelectItem value="wyscout">Wyscout</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
                   </FormItem>
                 )} />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="season" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Temporada</FormLabel>
@@ -124,19 +156,18 @@ export default function LeagueEdit() {
                     <FormMessage />
                   </FormItem>
                 )} />
+                <FormField control={form.control} name="logoUrl" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>URL do Logo</FormLabel>
+                    <FormControl><Input placeholder="https://..." {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
               </div>
-
-              <FormField control={form.control} name="logoUrl" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>URL do Logo</FormLabel>
-                  <FormControl><Input placeholder="https://..." {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
 
               <div className="flex gap-3 pt-2">
                 <Button type="submit" disabled={updateLeague.isPending}>
-                  {updateLeague.isPending ? "Salvando..." : "Salvar Alteracoes"}
+                  {updateLeague.isPending ? "Salvando..." : "Salvar Alterações"}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setLocation(`/leagues/${numId}`)}>Cancelar</Button>
               </div>

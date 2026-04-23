@@ -1,7 +1,7 @@
 import { Link, useSearch } from "wouter";
-import { Plus, Pencil, Globe, Trash2 } from "lucide-react";
+import { Plus, Pencil, Globe, Trash2, Trophy, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useListLeagues, useDeleteLeague, getListLeaguesQueryKey } from "@workspace/api-client-react";
@@ -18,8 +18,8 @@ export default function Leagues() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const baseLeagues = leagues?.filter((l) => l.type === "base") ?? [];
-  const wyscoutLeagues = leagues?.filter((l) => l.type === "wyscout") ?? [];
+  const professionalLeagues = leagues?.filter((l) => l.competitionLevel === "profissional") ?? [];
+  const baseLeagues = leagues?.filter((l) => l.competitionLevel === "base") ?? [];
 
   const handleDelete = (id: number, name: string) => {
     if (!confirm(`Remover a liga "${name}"?`)) return;
@@ -33,7 +33,7 @@ export default function Leagues() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-8">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Ligas</h1>
@@ -48,52 +48,54 @@ export default function Leagues() {
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+        <div className="space-y-8">
+          <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+          </div>
         </div>
       ) : (
         <>
-          {(!typeFilter || typeFilter === "base") && (
-            <section>
-              <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                <Globe className="w-4 h-4 text-muted-foreground" />
-                Base de Ligas
-                <Badge variant="secondary">{baseLeagues.length}</Badge>
-              </h2>
-              {baseLeagues.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground border border-dashed rounded-xl">
-                  <Globe className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Nenhuma liga base cadastrada.</p>
-                  <Link href="/leagues/new"><Button variant="link" className="mt-1 text-sm">Adicionar liga</Button></Link>
-                </div>
-              ) : (
-                <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-                  {baseLeagues.map((l) => <LeagueCard key={l.id} league={l} onDelete={handleDelete} />)}
-                </div>
-              )}
-            </section>
-          )}
+          <section>
+            <div className="flex items-center gap-2 mb-4">
+              <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <h2 className="text-base font-semibold">Competições Profissionais</h2>
+              <Badge variant="secondary">{professionalLeagues.length}</Badge>
+            </div>
+            {professionalLeagues.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground border border-dashed rounded-xl">
+                <Trophy className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                <p className="text-sm">Nenhuma competição profissional cadastrada.</p>
+                <Link href="/leagues/new"><Button variant="link" className="mt-1 text-sm">Adicionar liga</Button></Link>
+              </div>
+            ) : (
+              <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                {professionalLeagues.map((l) => <LeagueCard key={l.id} league={l} onDelete={handleDelete} />)}
+              </div>
+            )}
+          </section>
 
-          {(!typeFilter || typeFilter === "wyscout") && (
-            <section>
-              <h2 className="text-base font-semibold mb-1 flex items-center gap-2">
-                <Globe className="w-4 h-4 text-muted-foreground" />
-                Ligas Wyscout
-              </h2>
-              <p className="text-xs text-muted-foreground mb-3">Ligas com dados importados via CSV do Wyscout</p>
-              {wyscoutLeagues.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground border border-dashed rounded-xl">
-                  <Globe className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Nenhuma liga Wyscout cadastrada.</p>
-                  <Link href="/leagues/new"><Button variant="link" className="mt-1 text-sm">Adicionar liga Wyscout</Button></Link>
-                </div>
-              ) : (
-                <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-                  {wyscoutLeagues.map((l) => <LeagueCard key={l.id} league={l} onDelete={handleDelete} />)}
-                </div>
-              )}
-            </section>
-          )}
+          <section>
+            <div className="flex items-center gap-2 mb-4">
+              <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-primary/10">
+                <Users className="w-3.5 h-3.5 text-primary" />
+              </div>
+              <h2 className="text-base font-semibold">Competições de Base</h2>
+              <Badge variant="secondary">{baseLeagues.length}</Badge>
+            </div>
+            {baseLeagues.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground border border-dashed rounded-xl">
+                <Users className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                <p className="text-sm">Nenhuma competição de base cadastrada.</p>
+                <Link href="/leagues/new"><Button variant="link" className="mt-1 text-sm">Adicionar liga de base</Button></Link>
+              </div>
+            ) : (
+              <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                {baseLeagues.map((l) => <LeagueCard key={l.id} league={l} onDelete={handleDelete} />)}
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>
@@ -101,7 +103,16 @@ export default function Leagues() {
 }
 
 function LeagueCard({ league, onDelete }: {
-  league: { id: number; name: string; country: string; type: string; logoUrl?: string | null; playerCount: number; season?: string | null };
+  league: {
+    id: number;
+    name: string;
+    country: string;
+    type: string;
+    competitionLevel: string;
+    logoUrl?: string | null;
+    playerCount: number;
+    season?: string | null;
+  };
   onDelete: (id: number, name: string) => void;
 }) {
   return (
@@ -121,9 +132,11 @@ function LeagueCard({ league, onDelete }: {
             </Link>
             <p className="text-xs text-muted-foreground">{league.country}{league.season ? ` · ${league.season}` : ""}</p>
             <div className="flex items-center gap-2 mt-2">
-              <Badge variant="outline" className="text-[10px]">
-                {league.type === "wyscout" ? "Wyscout" : "Base"}
-              </Badge>
+              {league.type === "wyscout" && (
+                <Badge variant="outline" className="text-[10px] border-blue-300 text-blue-600 dark:text-blue-400">
+                  Wyscout
+                </Badge>
+              )}
               <span className="text-[10px] text-muted-foreground">{league.playerCount} jogadores</span>
             </div>
           </div>

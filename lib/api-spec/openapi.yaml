@@ -386,6 +386,9 @@ components:
         type:
           type: string
           enum: [base, wyscout]
+        competitionLevel:
+          type: string
+          enum: [base, profissional]
         logoUrl:
           type: string
           nullable: true
@@ -405,6 +408,7 @@ components:
         - name
         - country
         - type
+        - competitionLevel
         - playerCount
         - createdAt
         - updatedAt
@@ -431,6 +435,9 @@ components:
         type:
           type: string
           enum: [base, wyscout]
+        competitionLevel:
+          type: string
+          enum: [base, profissional]
         logoUrl:
           type: string
           nullable: true
@@ -441,6 +448,7 @@ components:
         - name
         - country
         - type
+        - competitionLevel
 
     ImportCsvBody:
       type: object

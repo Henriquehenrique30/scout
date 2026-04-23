@@ -17,6 +17,7 @@ const schema = z.object({
   name: z.string().min(1, "Nome obrigatorio"),
   country: z.string().min(1, "Pais obrigatorio"),
   type: z.enum(["base", "wyscout"]),
+  competitionLevel: z.enum(["base", "profissional"]),
   logoUrl: z.string().url("URL invalida").or(z.literal("")).optional(),
   season: z.string().optional(),
 });
@@ -45,7 +46,7 @@ export default function LeagueNew() {
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", country: "", type: "base", logoUrl: "", season: "" },
+    defaultValues: { name: "", country: "", type: "base", competitionLevel: "profissional", logoUrl: "", season: "" },
   });
 
   const onSubmit = async (data: FormData) => {
@@ -55,6 +56,7 @@ export default function LeagueNew() {
           name: data.name,
           country: data.country,
           type: data.type,
+          competitionLevel: data.competitionLevel,
           logoUrl: data.logoUrl || null,
           season: data.season || null,
         },
@@ -118,7 +120,7 @@ export default function LeagueNew() {
                 )} />
                 <FormField control={form.control} name="country" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Pais</FormLabel>
+                    <FormLabel>País</FormLabel>
                     <FormControl><Input data-testid="input-league-country" placeholder="Ex: Brasil" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -126,9 +128,26 @@ export default function LeagueNew() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
+                <FormField control={form.control} name="competitionLevel" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nível da Competição</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-competition-level">
+                          <SelectValue placeholder="Selecione o nível" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="profissional">Profissional</SelectItem>
+                        <SelectItem value="base">Base</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
                 <FormField control={form.control} name="type" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Tipo</FormLabel>
+                    <FormLabel>Fonte de Dados</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-league-type">
@@ -136,13 +155,16 @@ export default function LeagueNew() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="base">Base</SelectItem>
+                        <SelectItem value="base">Dados próprios</SelectItem>
                         <SelectItem value="wyscout">Wyscout</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
                   </FormItem>
                 )} />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="season" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Temporada</FormLabel>
@@ -150,15 +172,14 @@ export default function LeagueNew() {
                     <FormMessage />
                   </FormItem>
                 )} />
+                <FormField control={form.control} name="logoUrl" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>URL do Logo</FormLabel>
+                    <FormControl><Input data-testid="input-league-logo" placeholder="https://..." {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
               </div>
-
-              <FormField control={form.control} name="logoUrl" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>URL do Logo</FormLabel>
-                  <FormControl><Input data-testid="input-league-logo" placeholder="https://..." {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
 
               {type === "wyscout" && (
                 <div className="border rounded-lg p-4 bg-muted/30 space-y-3">

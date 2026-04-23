@@ -7,6 +7,7 @@ export const leaguesTable = pgTable("leagues", {
   name: text("name").notNull(),
   country: text("country").notNull(),
   type: text("type").notNull().default("base"),
+  competitionLevel: text("competition_level").notNull().default("profissional"),
   logoUrl: text("logo_url"),
   season: text("season"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

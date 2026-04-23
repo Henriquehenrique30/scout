@@ -119,6 +119,7 @@ router.post("/leagues", async (req, res): Promise<void> => {
 
   const [league] = await db.insert(leaguesTable).values({
     name: parsed.data.name, country: parsed.data.country, type: parsed.data.type,
+    competitionLevel: parsed.data.competitionLevel ?? "profissional",
     logoUrl: parsed.data.logoUrl ?? null, season: parsed.data.season ?? null,
   }).returning();
   res.status(201).json({ ...league, playerCount: 0 });
@@ -140,6 +141,7 @@ router.put("/leagues/:id", async (req, res): Promise<void> => {
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
   const [league] = await db.update(leaguesTable).set({
     name: parsed.data.name, country: parsed.data.country, type: parsed.data.type,
+    competitionLevel: parsed.data.competitionLevel ?? "profissional",
     logoUrl: parsed.data.logoUrl ?? null, season: parsed.data.season ?? null, updatedAt: new Date(),
   }).where(eq(leaguesTable.id, id)).returning();
   if (!league) { res.status(404).json({ error: "League not found" }); return; }

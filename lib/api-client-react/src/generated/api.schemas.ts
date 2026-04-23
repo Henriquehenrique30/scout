@@ -16,11 +16,20 @@ export const LeagueType = {
   wyscout: "wyscout",
 } as const;
 
+export type LeagueCompetitionLevel =
+  (typeof LeagueCompetitionLevel)[keyof typeof LeagueCompetitionLevel];
+
+export const LeagueCompetitionLevel = {
+  base: "base",
+  profissional: "profissional",
+} as const;
+
 export interface League {
   id: number;
   name: string;
   country: string;
   type: LeagueType;
+  competitionLevel: LeagueCompetitionLevel;
   logoUrl?: string | null;
   season?: string | null;
   playerCount: number;
@@ -86,10 +95,19 @@ export const CreateLeagueBodyType = {
   wyscout: "wyscout",
 } as const;
 
+export type CreateLeagueBodyCompetitionLevel =
+  (typeof CreateLeagueBodyCompetitionLevel)[keyof typeof CreateLeagueBodyCompetitionLevel];
+
+export const CreateLeagueBodyCompetitionLevel = {
+  base: "base",
+  profissional: "profissional",
+} as const;
+
 export interface CreateLeagueBody {
   name: string;
   country: string;
   type: CreateLeagueBodyType;
+  competitionLevel: CreateLeagueBodyCompetitionLevel;
   logoUrl?: string | null;
   season?: string | null;
 }
