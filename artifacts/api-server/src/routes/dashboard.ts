@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, sql, desc, isNotNull } from "drizzle-orm";
 import { db, leaguesTable, playersTable, pipelineTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -47,7 +47,10 @@ router.get("/dashboard/expiring-contracts", async (_req, res): Promise<void> => 
 });
 
 router.get("/dashboard/recent-players", async (_req, res): Promise<void> => {
-  const players = await db.select().from(playersTable).orderBy(desc(playersTable.createdAt)).limit(3);
+  const players = await db.select().from(playersTable)
+    .where(isNotNull(playersTable.status))
+    .orderBy(desc(playersTable.createdAt))
+    .limit(3);
   res.json(players.map((p) => ({ ...p, leagueName: null })));
 });
 

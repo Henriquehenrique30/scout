@@ -103,27 +103,35 @@ export default function Home() {
 
       {/* Recent Players */}
       <div>
-        <h2 className="text-base font-semibold mb-3 text-foreground">Ultimos Jogadores Registrados</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base font-semibold text-foreground">Últimos Inseridos na Base</h2>
+          <Link href="/players">
+            <span className="text-xs text-primary hover:underline cursor-pointer">Ver todos</span>
+          </Link>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {recentLoading
-            ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)
+            ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)
+            : (recent?.length ?? 0) === 0
+            ? (
+              <div className="col-span-3 text-center py-8 text-muted-foreground text-sm border border-dashed rounded-xl">
+                Nenhum jogador monitorado ainda.
+              </div>
+            )
             : recent?.map((p) => (
               <Link key={p.id} href={`/players/${p.id}`}>
                 <Card data-testid={`card-recent-player-${p.id}`} className="cursor-pointer hover:shadow-md transition-shadow border-card-border">
                   <CardContent className="pt-4 pb-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground font-bold text-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 text-primary font-bold text-sm">
                         {p.name.charAt(0).toUpperCase()}
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="font-semibold text-sm truncate text-foreground">{p.name}</p>
-                        <p className="text-xs text-muted-foreground">{p.position ?? "—"} · {p.club ?? "—"}</p>
-                        <div className="mt-1.5">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${STATUS_LABELS[p.status]?.color}`}>
-                            {STATUS_LABELS[p.status]?.label ?? p.status}
-                          </span>
-                        </div>
+                        <p className="text-xs text-muted-foreground truncate">{p.position ?? "—"} · {p.club ?? "—"}</p>
+                        {p.age && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{p.age} anos</p>}
                       </div>
+                      <ArrowRight className="w-4 h-4 text-muted-foreground/40 shrink-0" />
                     </div>
                   </CardContent>
                 </Card>
