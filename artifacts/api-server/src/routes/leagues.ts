@@ -178,6 +178,15 @@ router.post("/leagues/:id/import-xlsx", upload.single("file"), async (req, res):
 
   if (rows.length === 0) { res.json({ imported: 0, skipped: 0, errors: [] }); return; }
 
+  // Log detected headers for debugging
+  const detectedHeaders = Object.keys(rows[0]);
+  console.log("[xlsx-import] Headers found:", detectedHeaders);
+  const keyFields = ["Jogador","Player","Equipa","Team","Naturalidade","Nationality","Pé","Foot","Minutos jogados:","Minutos jogados","Minutes played","Partidas jogadas","Matches played","Posição","Position","Age","Idade"];
+  const matchedHeaders = keyFields.filter(h => detectedHeaders.includes(h));
+  const unmatchedFields = keyFields.filter(h => !detectedHeaders.includes(h));
+  console.log("[xlsx-import] Matched key headers:", matchedHeaders);
+  console.log("[xlsx-import] Unmatched (will be empty):", unmatchedFields);
+
   const errors: string[] = [];
   let imported = 0;
   let skipped = 0;
@@ -231,7 +240,7 @@ router.post("/leagues/:id/import-xlsx", upload.single("file"), async (req, res):
     }
   }
 
-  res.json({ imported, skipped, errors });
+  res.json({ imported, skipped, errors, detectedHeaders: detectedHeaders.slice(0, 30) });
 });
 
 // Keep legacy CSV endpoint for backwards compatibility

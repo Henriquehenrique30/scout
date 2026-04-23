@@ -112,7 +112,8 @@ export default function LeagueDetail() {
       const url = `/api/leagues/${numId}/import-xlsx${replaceExisting ? "?replace=true" : ""}`;
       const res = await fetch(url, { method: "POST", body: fd });
       const result = await res.json();
-      toast({ title: `${result.imported ?? 0} jogadores importados${result.skipped ? `, ${result.skipped} ignorados` : ""}` });
+      const headerInfo = result.detectedHeaders ? ` | Colunas: ${result.detectedHeaders.slice(0,6).join(", ")}...` : "";
+      toast({ title: `${result.imported ?? 0} jogadores importados${result.skipped ? `, ${result.skipped} ignorados` : ""}`, description: headerInfo || undefined });
       clearFile();
       setShowImport(false);
       queryClient.invalidateQueries({ queryKey: getGetLeagueQueryKey(numId) });
