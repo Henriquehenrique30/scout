@@ -133,6 +133,18 @@ router.put("/players/:id", async (req, res): Promise<void> => {
   res.json(enrichPlayer(player, leagueName));
 });
 
+router.patch("/players/:id/status", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(raw, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { status } = req.body as { status: string | null };
+  const [player] = await db.update(playersTable).set({ status, updatedAt: new Date() })
+    .where(eq(playersTable.id, id)).returning();
+  if (!player) { res.status(404).json({ error: "Player not found" }); return; }
+  res.json(player);
+});
+
 router.delete("/players/:id", async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);

@@ -1,19 +1,80 @@
 import { Link, useLocation, useParams } from "wouter";
-import { useRef, useState } from "react";
-import { ArrowLeft, FileUp, Pencil, Upload, Globe, Users, X } from "lucide-react";
+import { useRef, useState, useMemo, useEffect } from "react";
+import { ArrowLeft, FileUp, Pencil, Upload, Globe, Users, X, SlidersHorizontal, Check, Filter, ChevronDown, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
 import { useGetLeague, getGetLeagueQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { KPI_GROUPS, KpiFilters, getKpi, getPositionStyle, STATUS_LABELS } from "@/lib/scout-config";
 
-const STATUS_LABELS: Record<string, { label: string; className: string }> = {
-  scouted: { label: "Monitorado", className: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300" },
-  monitored: { label: "Para Contratar", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" },
-  our_player: { label: "Nosso Jogador", className: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300" },
-};
+function PositionBadge({ position }: { position: string | null }) {
+  const { className } = getPositionStyle(position);
+  return (
+    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${className}`}>
+      {position ?? "—"}
+    </span>
+  );
+}
+
+function PositionFilterDropdown({
+  positions,
+  selected,
+  onChange,
+}: {
+  positions: string[];
+  selected: string[];
+  onChange: (positions: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function onOut(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }
+    document.addEventListener("mousedown", onOut);
+    return () => document.removeEventListener("mousedown", onOut);
+  }, []);
+  const toggle = (pos: string) => onChange(selected.includes(pos) ? selected.filter((p) => p !== pos) : [...selected, pos]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className={`flex items-center gap-1.5 h-8 px-2.5 text-xs rounded-md border transition-colors
+          ${selected.length > 0 ? "border-primary bg-primary/5 text-primary" : "border-input bg-background text-foreground hover:bg-muted"}`}
+      >
+        <Filter className="w-3 h-3" />
+        Posição
+        {selected.length > 0 && (
+          <span className="bg-primary text-primary-foreground rounded-full w-3.5 h-3.5 flex items-center justify-center text-[9px] font-bold">{selected.length}</span>
+        )}
+        <ChevronDown className="w-3 h-3 opacity-60" />
+      </button>
+      {open && (
+        <div className="absolute top-full left-0 mt-1 z-50 bg-popover border border-border rounded-lg shadow-lg py-1 min-w-44 max-h-64 overflow-y-auto">
+          {selected.length > 0 && (
+            <button className="w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted flex items-center gap-1.5" onClick={() => onChange([])}>
+              <X className="w-3 h-3" /> Limpar seleção
+            </button>
+          )}
+          {positions.map((pos) => {
+            const { className, dot } = getPositionStyle(pos);
+            const isSel = selected.includes(pos);
+            return (
+              <button key={pos} onClick={() => toggle(pos)} className={`w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-muted ${isSel ? "bg-muted/50" : ""}`}>
+                <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+                <span className={`flex-1 px-1.5 py-0.5 rounded-full ${className}`}>{pos}</span>
+                {isSel && <Check className="w-3 h-3 text-primary shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function LeagueDetail() {
   const { id } = useParams();
@@ -22,21 +83,24 @@ export default function LeagueDetail() {
   const { data: league, isLoading } = useGetLeague(numId, { query: { enabled: !!numId, queryKey: getGetLeagueQueryKey(numId) } });
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
   const [xlsxFile, setXlsxFile] = useState<File | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [nameSearch, setNameSearch] = useState("");
+  const [positionsFilter, setPositionsFilter] = useState<string[]>([]);
+  const [activeKpiGroup, setActiveKpiGroup] = useState<string | null>(null);
+  const [kpiFilters, setKpiFilters] = useState<KpiFilters>({});
+  const [showFilters, setShowFilters] = useState(false);
+  const [addingId, setAddingId] = useState<number | null>(null);
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) setXlsxFile(file);
   };
-
-  const clearFile = () => {
-    setXlsxFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
+  const clearFile = () => { setXlsxFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; };
   const handleImport = async () => {
     if (!xlsxFile) return;
     setImporting(true);
@@ -56,11 +120,67 @@ export default function LeagueDetail() {
     }
   };
 
+  const handleAddToMonitored = async (playerId: number, playerName: string) => {
+    setAddingId(playerId);
+    try {
+      const res = await fetch(`/api/players/${playerId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "scouted" }),
+      });
+      if (!res.ok) throw new Error("Falha");
+      toast({ title: `${playerName} adicionado aos monitorados` });
+      queryClient.invalidateQueries({ queryKey: getGetLeagueQueryKey(numId) });
+    } catch {
+      toast({ title: "Erro ao adicionar jogador", variant: "destructive" });
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  const activeGroup = KPI_GROUPS.find((g) => g.id === activeKpiGroup) ?? null;
+
+  const allPositions = useMemo(() => {
+    const set = new Set<string>();
+    (league?.players ?? []).forEach((p) => { if (p.position) set.add(p.position); });
+    return Array.from(set).sort();
+  }, [league?.players]);
+
+  const setKpiFilter = (fieldKey: string, side: "min" | "max", value: string) => {
+    setKpiFilters((prev) => ({ ...prev, [fieldKey]: { ...prev[fieldKey] ?? { min: "", max: "" }, [side]: value } }));
+  };
+  const clearKpiFilters = () => setKpiFilters({});
+  const activeFilterCount = Object.values(kpiFilters).filter((f) => f.min !== "" || f.max !== "").length;
+
+  const filteredPlayers = useMemo(() => {
+    let list = league?.players ?? [];
+    if (nameSearch) list = list.filter((p) => p.name.toLowerCase().includes(nameSearch.toLowerCase()));
+    if (positionsFilter.length > 0) list = list.filter((p) => p.position && positionsFilter.includes(p.position));
+    if (activeGroup) {
+      for (const field of activeGroup.fields) {
+        const f = kpiFilters[field.key];
+        if (!f) continue;
+        const minVal = f.min !== "" ? parseFloat(f.min) : null;
+        const maxVal = f.max !== "" ? parseFloat(f.max) : null;
+        if (minVal === null && maxVal === null) continue;
+        list = list.filter((p) => {
+          const val = getKpi(p as unknown as Record<string, unknown>, activeGroup.dbKey, field.key);
+          if (val === null) return false;
+          if (minVal !== null && val < minVal) return false;
+          if (maxVal !== null && val > maxVal) return false;
+          return true;
+        });
+      }
+    }
+    return list;
+  }, [league?.players, nameSearch, positionsFilter, activeGroup, kpiFilters]);
+
   if (isLoading) return <div className="p-6"><Skeleton className="h-96" /></div>;
-  if (!league) return <div className="p-6 text-muted-foreground">Liga nao encontrada</div>;
+  if (!league) return <div className="p-6 text-muted-foreground">Liga não encontrada</div>;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-4">
+      {/* Header */}
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={() => setLocation("/leagues")}>
           <ArrowLeft className="w-4 h-4" />
@@ -94,11 +214,9 @@ export default function LeagueDetail() {
         </div>
       </div>
 
-      {/* Info */}
+      {/* Info badges */}
       <div className="flex gap-4">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">{league.type === "wyscout" ? "Wyscout" : "Base"}</Badge>
-        </div>
+        <Badge variant="outline">{league.type === "wyscout" ? "Wyscout" : "Base"}</Badge>
         <div className="flex items-center gap-1 text-sm text-muted-foreground">
           <Users className="w-4 h-4" />
           {league.playerCount} jogadores
@@ -107,18 +225,12 @@ export default function LeagueDetail() {
 
       {/* XLSX Import */}
       {showImport && (
-        <Card className="border-card-border border-primary/30 bg-primary/5">
+        <Card className="border-primary/30 bg-primary/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Importar Jogadores via Excel (.xlsx)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="hidden"
-              onChange={handleFileChange}
-            />
+            <input ref={fileInputRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={handleFileChange} />
             {xlsxFile ? (
               <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-background px-3 py-2.5">
                 <FileUp className="w-4 h-4 text-primary shrink-0" />
@@ -126,9 +238,7 @@ export default function LeagueDetail() {
                   <p className="text-sm text-primary font-medium truncate">{xlsxFile.name}</p>
                   <p className="text-xs text-muted-foreground">{(xlsxFile.size / 1024).toFixed(1)} KB</p>
                 </div>
-                <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground shrink-0">
-                  <X className="w-4 h-4" />
-                </button>
+                <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground shrink-0"><X className="w-4 h-4" /></button>
               </div>
             ) : (
               <button
@@ -142,60 +252,179 @@ export default function LeagueDetail() {
               </button>
             )}
             <div className="flex gap-2">
-              <Button size="sm" onClick={handleImport} disabled={importing || !xlsxFile}>
-                {importing ? "Importando..." : "Importar"}
-              </Button>
+              <Button size="sm" onClick={handleImport} disabled={importing || !xlsxFile}>{importing ? "Importando..." : "Importar"}</Button>
               <Button size="sm" variant="outline" onClick={() => { setShowImport(false); clearFile(); }}>Cancelar</Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Players table */}
+      {/* Players section */}
       <Card className="border-card-border">
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Users className="w-4 h-4" />
-            Jogadores da Liga
-          </CardTitle>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Users className="w-4 h-4" />
+              Jogadores da Liga
+            </CardTitle>
+            <Badge variant="secondary">{filteredPlayers.length} / {league.playerCount}</Badge>
+          </div>
+
+          {/* Filters row */}
+          {(league.players?.length ?? 0) > 0 && (
+            <div className="flex gap-2 flex-wrap items-center pt-2">
+              <div className="relative">
+                <Input
+                  className="h-8 pl-7 w-44 text-xs"
+                  placeholder="Buscar jogador..."
+                  value={nameSearch}
+                  onChange={(e) => setNameSearch(e.target.value)}
+                />
+                <svg className="absolute left-2 top-2 w-3.5 h-3.5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+              </div>
+              {allPositions.length > 0 && (
+                <PositionFilterDropdown positions={allPositions} selected={positionsFilter} onChange={setPositionsFilter} />
+              )}
+            </div>
+          )}
+
+          {/* KPI tabs */}
+          {(league.players?.length ?? 0) > 0 && (
+            <div className="flex gap-1 flex-wrap border-b border-border pt-1">
+              <button
+                onClick={() => { setActiveKpiGroup(null); clearKpiFilters(); }}
+                className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors ${activeKpiGroup === null ? "border-primary text-primary bg-primary/5" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              >
+                Geral
+              </button>
+              {KPI_GROUPS.map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => { setActiveKpiGroup(g.id); setShowFilters(false); clearKpiFilters(); }}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors ${activeKpiGroup === g.id ? "border-primary text-primary bg-primary/5" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                >
+                  {g.label}
+                </button>
+              ))}
+              {activeGroup && (
+                <button
+                  onClick={() => setShowFilters(!showFilters)}
+                  className={`ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-t-md transition-colors ${activeFilterCount > 0 ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Filtros {activeFilterCount > 0 && <span className="bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center text-[10px]">{activeFilterCount}</span>}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* KPI filter panel */}
+          {activeGroup && showFilters && (
+            <div className="rounded-lg border border-border bg-muted/30 p-3 mt-1">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Filtros — {activeGroup.label}</p>
+                {activeFilterCount > 0 && (
+                  <button onClick={clearKpiFilters} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                    <X className="w-3 h-3" /> Limpar
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
+                {activeGroup.fields.map((field) => (
+                  <div key={field.key} className="space-y-1">
+                    <p className="text-[10px] font-medium text-foreground">{field.label}{field.suffix ? ` (${field.suffix})` : ""}</p>
+                    <div className="flex gap-1">
+                      <Input type="number" placeholder="Mín" className="h-6 text-xs px-1.5" value={kpiFilters[field.key]?.min ?? ""} onChange={(e) => setKpiFilter(field.key, "min", e.target.value)} />
+                      <Input type="number" placeholder="Máx" className="h-6 text-xs px-1.5" value={kpiFilters[field.key]?.max ?? ""} onChange={(e) => setKpiFilter(field.key, "max", e.target.value)} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </CardHeader>
+
         <CardContent className="p-0">
           {!league.players || league.players.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <Users className="w-8 h-8 mx-auto mb-2 opacity-30" />
               <p className="text-sm">Nenhum jogador nesta liga.</p>
-              <p className="text-xs mt-1">Importe dados via CSV ou cadastre um jogador manualmente.</p>
+              <p className="text-xs mt-1">Importe dados via .xlsx ou cadastre um jogador manualmente.</p>
             </div>
+          ) : filteredPlayers.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground text-sm">Nenhum jogador corresponde aos filtros.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40">
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Nome</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Posicao</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Clube</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Idade</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Status</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nome</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Posição</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Clube</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Idade</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Min.</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Part.</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Status</th>
+                    {activeGroup?.fields.map((f) => (
+                      <th key={f.key} className="text-right px-3 py-2.5 text-xs font-semibold text-primary whitespace-nowrap">{f.label}</th>
+                    ))}
+                    <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {league.players.map((p, i) => (
-                    <tr key={p.id} className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                      <td className="px-4 py-2.5">
-                        <Link href={`/players/${p.id}`}>
-                          <span className="font-medium text-primary hover:underline cursor-pointer">{p.name}</span>
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{p.position ?? "—"}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{p.club ?? "—"}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{p.age ?? "—"}</td>
-                      <td className="px-4 py-2.5">
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${STATUS_LABELS[p.status]?.className}`}>
-                          {STATUS_LABELS[p.status]?.label ?? p.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredPlayers.map((p, i) => {
+                    const pAny = p as Record<string, unknown>;
+                    const status = pAny.status as string | null;
+                    const alreadyMonitored = status != null;
+                    return (
+                      <tr key={p.id} className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
+                        <td className="px-4 py-2.5">
+                          <Link href={`/players/${p.id}`}>
+                            <span className="font-medium text-primary hover:underline cursor-pointer">{p.name}</span>
+                          </Link>
+                          {p.nationality && <p className="text-[10px] text-muted-foreground">{p.nationality}</p>}
+                        </td>
+                        <td className="px-4 py-2.5"><PositionBadge position={p.position ?? null} /></td>
+                        <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{p.club ?? "—"}</td>
+                        <td className="px-4 py-2.5 text-center text-muted-foreground">{p.age ?? "—"}</td>
+                        <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.minutesPlayed as number | null) ?? "—"}</td>
+                        <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.matchesPlayed as number | null) ?? "—"}</td>
+                        <td className="px-4 py-2.5">
+                          {alreadyMonitored ? (
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${STATUS_LABELS[status!]?.className ?? "bg-gray-100 text-gray-600"}`}>
+                              {STATUS_LABELS[status!]?.label ?? status}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground/50">—</span>
+                          )}
+                        </td>
+                        {activeGroup?.fields.map((f) => {
+                          const val = getKpi(pAny, activeGroup.dbKey, f.key);
+                          return (
+                            <td key={f.key} className="px-3 py-2.5 text-right font-mono text-xs">
+                              {val !== null ? <span className="text-foreground font-semibold">{val}{f.suffix ?? ""}</span> : <span className="text-muted-foreground/40">—</span>}
+                            </td>
+                          );
+                        })}
+                        <td className="px-4 py-2.5 text-right">
+                          {alreadyMonitored ? (
+                            <span className="text-[10px] text-muted-foreground italic">Na base</span>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs gap-1 text-primary border-primary/40 hover:bg-primary/10"
+                              disabled={addingId === p.id}
+                              onClick={() => handleAddToMonitored(p.id, p.name)}
+                            >
+                              <UserPlus className="w-3 h-3" />
+                              {addingId === p.id ? "..." : "Monitorar"}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

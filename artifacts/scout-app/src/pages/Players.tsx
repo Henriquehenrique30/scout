@@ -1,6 +1,6 @@
 import { Link, useSearch } from "wouter";
-import { useState, useMemo } from "react";
-import { Plus, Search, Filter, ChevronDown, ChevronUp, SlidersHorizontal, X } from "lucide-react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { Plus, Search, Filter, SlidersHorizontal, X, ChevronDown, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -9,93 +9,85 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useListPlayers, useDeletePlayer, getListPlayersQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { STATUS_LABELS, KPI_GROUPS, KpiFilters, getKpi, getPositionStyle } from "@/lib/scout-config";
 
-const STATUS_LABELS: Record<string, { label: string; className: string }> = {
-  scouted: { label: "Monitorado", className: "bg-blue-100 text-blue-800" },
-  monitored: { label: "Para Contratar", className: "bg-green-100 text-green-800" },
-  our_player: { label: "Nosso Jogador", className: "bg-purple-100 text-purple-800" },
-};
-
-interface KpiField { key: string; label: string; suffix?: string }
-
-interface KpiGroupDef {
-  id: string;
-  label: string;
-  dbKey: string;
-  fields: KpiField[];
+function PositionBadge({ position }: { position: string | null }) {
+  const { className } = getPositionStyle(position);
+  return (
+    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${className}`}>
+      {position ?? "—"}
+    </span>
+  );
 }
 
-const KPI_GROUPS: KpiGroupDef[] = [
-  {
-    id: "kpiAttack", label: "Ataque", dbKey: "kpiAttack",
-    fields: [
-      { key: "goals90", label: "Golos/90" },
-      { key: "xg90", label: "xG/90" },
-      { key: "shots90", label: "Remates/90" },
-      { key: "shotsOnTargetPct", label: "Remates baliza", suffix: "%" },
-      { key: "touchesArea90", label: "Toques área/90" },
-    ],
-  },
-  {
-    id: "kpiCreation", label: "Criação", dbKey: "kpiCreation",
-    fields: [
-      { key: "assists90", label: "Assist./90" },
-      { key: "xA90", label: "xA/90" },
-      { key: "keyPasses90", label: "Passes chave/90" },
-      { key: "crosses90", label: "Cruzamentos/90" },
-      { key: "crossesAccuratePct", label: "Cruz. certos", suffix: "%" },
-      { key: "penAreaPasses90", label: "Passes área/90" },
-    ],
-  },
-  {
-    id: "kpiPasses", label: "Passes", dbKey: "kpiPasses",
-    fields: [
-      { key: "passes90", label: "Passes/90" },
-      { key: "passesAccuratePct", label: "Passes certos", suffix: "%" },
-      { key: "progressivePasses90", label: "Passes prog./90" },
-      { key: "finalThirdPasses90", label: "P. terço final/90" },
-      { key: "smartPasses90", label: "P. inteligentes/90" },
-    ],
-  },
-  {
-    id: "kpi1x1", label: "1x1", dbKey: "kpi1x1",
-    fields: [
-      { key: "dribbles90", label: "Dribles/90" },
-      { key: "dribblesSuccessPct", label: "Dribles sucesso", suffix: "%" },
-      { key: "offensiveDuels90", label: "Duelos of./90" },
-      { key: "offensiveDuelsWonPct", label: "Duelos of. ganhos", suffix: "%" },
-      { key: "progressiveRuns90", label: "Corridas prog./90" },
-      { key: "accelerations90", label: "Acelerações/90" },
-    ],
-  },
-  {
-    id: "kpiDefense", label: "Defesa", dbKey: "kpiDefense",
-    fields: [
-      { key: "defensiveActions90", label: "Ações def./90" },
-      { key: "interceptions90", label: "Interseções/90" },
-      { key: "defensiveDuels90", label: "Duelos def./90" },
-      { key: "defensiveDuelsWonPct", label: "Duelos def. ganhos", suffix: "%" },
-      { key: "aerialDuels90", label: "Duelos aéreos/90" },
-      { key: "aerialDuelsWonPct", label: "Aéreos ganhos", suffix: "%" },
-    ],
-  },
-  {
-    id: "kpiDiscipline", label: "Disciplina", dbKey: "kpiDiscipline",
-    fields: [
-      { key: "fouls90", label: "Faltas/90" },
-      { key: "yellowCards90", label: "Amar./90" },
-      { key: "redCards90", label: "Verm./90" },
-    ],
-  },
-];
+function PositionFilterDropdown({
+  positions,
+  selected,
+  onChange,
+}: {
+  positions: string[];
+  selected: string[];
+  onChange: (positions: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
-type KpiFilters = Record<string, { min: string; max: string }>;
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
 
-function getKpi(player: Record<string, unknown>, groupDbKey: string, fieldKey: string): number | null {
-  const group = player[groupDbKey] as Record<string, number> | null;
-  if (!group) return null;
-  const v = group[fieldKey];
-  return typeof v === "number" ? v : null;
+  const toggle = (pos: string) => {
+    onChange(selected.includes(pos) ? selected.filter((p) => p !== pos) : [...selected, pos]);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className={`flex items-center gap-1.5 h-9 px-3 text-sm rounded-md border transition-colors
+          ${selected.length > 0 ? "border-primary bg-primary/5 text-primary" : "border-input bg-background text-foreground hover:bg-muted"}`}
+      >
+        <Filter className="w-3.5 h-3.5" />
+        Posição
+        {selected.length > 0 && (
+          <span className="bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-bold">{selected.length}</span>
+        )}
+        <ChevronDown className="w-3.5 h-3.5 ml-0.5 opacity-60" />
+      </button>
+      {open && (
+        <div className="absolute top-full left-0 mt-1 z-50 bg-popover border border-border rounded-lg shadow-lg py-1 min-w-44 max-h-72 overflow-y-auto">
+          {selected.length > 0 && (
+            <button
+              className="w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted flex items-center gap-1.5"
+              onClick={() => onChange([])}
+            >
+              <X className="w-3 h-3" /> Limpar seleção
+            </button>
+          )}
+          {positions.map((pos) => {
+            const { className, dot } = getPositionStyle(pos);
+            const isSelected = selected.includes(pos);
+            return (
+              <button
+                key={pos}
+                onClick={() => toggle(pos)}
+                className={`w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-muted transition-colors ${isSelected ? "bg-muted/50" : ""}`}
+              >
+                <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+                <span className={`flex-1 px-1.5 py-0.5 rounded-full ${className}`}>{pos}</span>
+                {isSelected && <Check className="w-3 h-3 text-primary shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function Players() {
@@ -106,6 +98,7 @@ export default function Players() {
   const [activeKpiGroup, setActiveKpiGroup] = useState<string | null>(null);
   const [kpiFilters, setKpiFilters] = useState<KpiFilters>({});
   const [showFilters, setShowFilters] = useState(false);
+  const [positionsFilter, setPositionsFilter] = useState<string[]>([]);
 
   const contractExpiring = urlParams.get("contractExpiring") === "true";
   const queryParams: Record<string, unknown> = {};
@@ -119,11 +112,24 @@ export default function Players() {
 
   const activeGroup = KPI_GROUPS.find((g) => g.id === activeKpiGroup) ?? null;
 
-  const filtered = useMemo(() => {
-    let list = players ?? [];
-    if (nameSearch) list = list.filter((p) => p.name.toLowerCase().includes(nameSearch.toLowerCase()));
+  const allPositions = useMemo(() => {
+    const set = new Set<string>();
+    (players ?? []).forEach((p) => {
+      const status = (p as { status?: string | null }).status;
+      if (status && p.position) set.add(p.position);
+    });
+    return Array.from(set).sort();
+  }, [players]);
 
-    // Apply KPI filters
+  const filtered = useMemo(() => {
+    let list = (players ?? []).filter((p) => {
+      const status = (p as { status?: string | null }).status;
+      return status != null;
+    });
+
+    if (nameSearch) list = list.filter((p) => p.name.toLowerCase().includes(nameSearch.toLowerCase()));
+    if (positionsFilter.length > 0) list = list.filter((p) => p.position && positionsFilter.includes(p.position));
+
     if (activeGroup) {
       for (const field of activeGroup.fields) {
         const f = kpiFilters[field.key];
@@ -141,7 +147,7 @@ export default function Players() {
       }
     }
     return list;
-  }, [players, nameSearch, activeGroup, kpiFilters]);
+  }, [players, nameSearch, positionsFilter, activeGroup, kpiFilters]);
 
   const handleDelete = (id: number, name: string) => {
     if (!confirm(`Remover o jogador "${name}"?`)) return;
@@ -162,17 +168,15 @@ export default function Players() {
   };
 
   const clearKpiFilters = () => setKpiFilters({});
-
   const activeFilterCount = Object.values(kpiFilters).filter((f) => f.min !== "" || f.max !== "").length;
 
   return (
     <div className="p-6 space-y-4">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Base de Jogadores</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {contractExpiring ? "Jogadores com contratos vencendo" : "Todos os jogadores cadastrados"}
+            {contractExpiring ? "Jogadores com contratos vencendo" : "Atletas monitorados e em processo de contratação"}
           </p>
         </div>
         <Link href="/players/new">
@@ -183,7 +187,6 @@ export default function Players() {
         </Link>
       </div>
 
-      {/* Base filters */}
       <div className="flex gap-3 flex-wrap items-center">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-muted-foreground" />
@@ -201,6 +204,9 @@ export default function Players() {
             <SelectItem value="our_player">Nosso Jogador</SelectItem>
           </SelectContent>
         </Select>
+        {allPositions.length > 0 && (
+          <PositionFilterDropdown positions={allPositions} selected={positionsFilter} onChange={setPositionsFilter} />
+        )}
         <Badge variant="secondary" className="self-center">{filtered.length} jogadores</Badge>
       </div>
 
@@ -209,9 +215,7 @@ export default function Players() {
         <button
           onClick={() => { setActiveKpiGroup(null); clearKpiFilters(); }}
           className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors ${
-            activeKpiGroup === null
-              ? "border-primary text-primary bg-primary/5"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+            activeKpiGroup === null ? "border-primary text-primary bg-primary/5" : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           Geral
@@ -221,9 +225,7 @@ export default function Players() {
             key={g.id}
             onClick={() => { setActiveKpiGroup(g.id); setShowFilters(false); clearKpiFilters(); }}
             className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors ${
-              activeKpiGroup === g.id
-                ? "border-primary text-primary bg-primary/5"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+              activeKpiGroup === g.id ? "border-primary text-primary bg-primary/5" : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
             {g.label}
@@ -242,7 +244,6 @@ export default function Players() {
         )}
       </div>
 
-      {/* KPI filters panel */}
       {activeGroup && showFilters && (
         <div className="rounded-lg border border-border bg-muted/30 p-4">
           <div className="flex items-center justify-between mb-3">
@@ -258,20 +259,8 @@ export default function Players() {
               <div key={field.key} className="space-y-1">
                 <p className="text-[11px] font-medium text-foreground">{field.label}{field.suffix ? ` (${field.suffix})` : ""}</p>
                 <div className="flex gap-1">
-                  <Input
-                    type="number"
-                    placeholder="Mín"
-                    className="h-7 text-xs"
-                    value={kpiFilters[field.key]?.min ?? ""}
-                    onChange={(e) => setKpiFilter(field.key, "min", e.target.value)}
-                  />
-                  <Input
-                    type="number"
-                    placeholder="Máx"
-                    className="h-7 text-xs"
-                    value={kpiFilters[field.key]?.max ?? ""}
-                    onChange={(e) => setKpiFilter(field.key, "max", e.target.value)}
-                  />
+                  <Input type="number" placeholder="Mín" className="h-7 text-xs" value={kpiFilters[field.key]?.min ?? ""} onChange={(e) => setKpiFilter(field.key, "min", e.target.value)} />
+                  <Input type="number" placeholder="Máx" className="h-7 text-xs" value={kpiFilters[field.key]?.max ?? ""} onChange={(e) => setKpiFilter(field.key, "max", e.target.value)} />
                 </div>
               </div>
             ))}
@@ -279,11 +268,8 @@ export default function Players() {
         </div>
       )}
 
-      {/* Table */}
       {isLoading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
-        </div>
+        <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground border border-dashed rounded-xl">
           <p className="text-sm">Nenhum jogador encontrado.</p>
@@ -302,54 +288,40 @@ export default function Players() {
                 <th className="text-center px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden md:table-cell">Min.</th>
                 <th className="text-center px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden md:table-cell">Part.</th>
                 <th className="text-left px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Status</th>
-                {activeGroup
-                  ? activeGroup.fields.map((f) => (
-                      <th key={f.key} className="text-right px-3 py-2.5 text-xs font-semibold text-primary whitespace-nowrap">
-                        {f.label}
-                      </th>
-                    ))
-                  : null}
+                {activeGroup?.fields.map((f) => (
+                  <th key={f.key} className="text-right px-3 py-2.5 text-xs font-semibold text-primary whitespace-nowrap">{f.label}</th>
+                ))}
                 <th className="text-right px-3 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Ações</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((p, i) => (
-                <tr
-                  key={p.id}
-                  data-testid={`row-player-${p.id}`}
-                  className={`border-b border-border last:border-0 transition-colors hover:bg-muted/20 ${i % 2 === 0 ? "" : "bg-muted/10"}`}
-                >
+                <tr key={p.id} data-testid={`row-player-${p.id}`} className={`border-b border-border last:border-0 transition-colors hover:bg-muted/20 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
                   <td className="px-3 py-2.5">
                     <Link href={`/players/${p.id}`}>
                       <span className="font-medium text-foreground hover:text-primary cursor-pointer whitespace-nowrap">{p.name}</span>
                     </Link>
                     {p.nationality && <p className="text-[10px] text-muted-foreground">{p.nationality}</p>}
                   </td>
-                  <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">{p.position ?? "—"}</td>
+                  <td className="px-3 py-2.5"><PositionBadge position={p.position ?? null} /></td>
                   <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap hidden md:table-cell">{p.club ?? "—"}</td>
                   <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap hidden lg:table-cell">{(p as { leagueName?: string | null }).leagueName ?? "—"}</td>
                   <td className="px-3 py-2.5 text-center text-muted-foreground">{p.age ?? "—"}</td>
                   <td className="px-3 py-2.5 text-center text-muted-foreground hidden md:table-cell">{(p as { minutesPlayed?: number | null }).minutesPlayed ?? "—"}</td>
                   <td className="px-3 py-2.5 text-center text-muted-foreground hidden md:table-cell">{(p as { matchesPlayed?: number | null }).matchesPlayed ?? "—"}</td>
                   <td className="px-3 py-2.5">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${STATUS_LABELS[p.status]?.className}`}>
-                      {STATUS_LABELS[p.status]?.label}
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${STATUS_LABELS[(p as { status?: string | null }).status ?? ""]?.className ?? ""}`}>
+                      {STATUS_LABELS[(p as { status?: string | null }).status ?? ""]?.label ?? (p as { status?: string | null }).status ?? "—"}
                     </span>
                   </td>
-                  {activeGroup
-                    ? activeGroup.fields.map((f) => {
-                        const val = getKpi(p as unknown as Record<string, unknown>, activeGroup.dbKey, f.key);
-                        return (
-                          <td key={f.key} className="px-3 py-2.5 text-right font-mono text-xs">
-                            {val !== null ? (
-                              <span className="text-foreground font-semibold">{val}{f.suffix ?? ""}</span>
-                            ) : (
-                              <span className="text-muted-foreground/40">—</span>
-                            )}
-                          </td>
-                        );
-                      })
-                    : null}
+                  {activeGroup?.fields.map((f) => {
+                    const val = getKpi(p as unknown as Record<string, unknown>, activeGroup.dbKey, f.key);
+                    return (
+                      <td key={f.key} className="px-3 py-2.5 text-right font-mono text-xs">
+                        {val !== null ? <span className="text-foreground font-semibold">{val}{f.suffix ?? ""}</span> : <span className="text-muted-foreground/40">—</span>}
+                      </td>
+                    );
+                  })}
                   <td className="px-3 py-2.5 text-right">
                     <div className="flex gap-1 justify-end">
                       <Link href={`/players/${p.id}/edit`}>

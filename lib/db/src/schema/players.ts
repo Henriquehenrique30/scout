@@ -11,7 +11,7 @@ export const playersTable = pgTable("players", {
   leagueId: integer("league_id"),
   club: text("club"),
   contractUntil: text("contract_until"),
-  status: text("status").notNull().default("scouted"),
+  status: text("status"),
   marketValue: real("market_value"),
   photoUrl: text("photo_url"),
   notes: text("notes"),
