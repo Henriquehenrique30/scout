@@ -1,7 +1,8 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Globe, Users, GitBranch, ChevronRight, Trophy, LogOut } from "lucide-react";
+import { LayoutDashboard, Globe, Users, GitBranch, ChevronRight, Trophy, LogOut, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useClerk } from "@clerk/react";
+import { useState, useEffect } from "react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -14,6 +15,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { user } = useUser();
   const { signOut } = useClerk();
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/admin/check")
+      .then((r) => r.json())
+      .then((d) => setIsAdmin(d.isAdmin === true))
+      .catch(() => {});
+  }, [user?.id]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -68,6 +77,29 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <span>Ligas Wyscout</span>
             </div>
           </Link>
+
+          {/* Admin link */}
+          {isAdmin && (
+            <>
+              <div className="pt-4 pb-1 px-3">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/30">
+                  Sistema
+                </p>
+              </div>
+              <Link href="/admin">
+                <div className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm cursor-pointer transition-colors",
+                  location === "/admin"
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )}>
+                  <Shield className="w-4 h-4 flex-shrink-0" />
+                  <span>Administração</span>
+                  {location === "/admin" && <ChevronRight className="w-3.5 h-3.5 ml-auto" />}
+                </div>
+              </Link>
+            </>
+          )}
         </nav>
 
         {/* Footer / user */}

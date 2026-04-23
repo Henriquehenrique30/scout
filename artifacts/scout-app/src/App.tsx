@@ -17,6 +17,7 @@ import PlayerNew from "@/pages/PlayerNew";
 import PlayerEdit from "@/pages/PlayerEdit";
 import PlayerDetail from "@/pages/PlayerDetail";
 import Pipeline from "@/pages/Pipeline";
+import Admin from "@/pages/Admin";
 import NotFound from "@/pages/not-found";
 import { Trophy } from "lucide-react";
 
@@ -191,6 +192,7 @@ function Router() {
       <Route path="/players/:id/edit" component={() => <ProtectedRoute component={PlayerEdit} />} />
       <Route path="/players/:id" component={() => <ProtectedRoute component={PlayerDetail} />} />
       <Route path="/pipeline" component={() => <ProtectedRoute component={Pipeline} />} />
+      <Route path="/admin" component={() => <ProtectedRoute component={Admin} />} />
       <Route component={NotFound} />
     </Switch>
   );

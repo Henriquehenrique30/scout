@@ -11,6 +11,41 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { KPI_GROUPS, KpiFilters, getKpi, getPositionStyle, primaryPosition } from "@/lib/scout-config";
 
+const AVATAR_COLORS = [
+  "bg-blue-100 text-blue-700",
+  "bg-green-100 text-green-700",
+  "bg-purple-100 text-purple-700",
+  "bg-rose-100 text-rose-700",
+  "bg-amber-100 text-amber-700",
+  "bg-cyan-100 text-cyan-700",
+  "bg-indigo-100 text-indigo-700",
+  "bg-teal-100 text-teal-700",
+];
+
+function playerAvatarColor(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+function playerInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0][0]?.toUpperCase() ?? "?";
+  return ((parts[0][0] ?? "") + (parts[parts.length - 1][0] ?? "")).toUpperCase();
+}
+
+function PlayerAvatar({ name, photoUrl }: { name: string; photoUrl?: string | null }) {
+  const color = playerAvatarColor(name);
+  const initials = playerInitials(name);
+  return (
+    <div className={`w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold overflow-hidden ${photoUrl ? "" : color}`}>
+      {photoUrl
+        ? <img src={photoUrl} alt={name} className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+        : initials}
+    </div>
+  );
+}
+
 function PositionBadge({ position }: { position: string | null }) {
   const primary = primaryPosition(position);
   const { className } = getPositionStyle(primary);
@@ -413,18 +448,26 @@ export default function Players() {
             <tbody>
               {filtered.map((p, i) => (
                 <tr key={p.id} data-testid={`row-player-${p.id}`} className={`border-b border-border last:border-0 transition-colors hover:bg-muted/20 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                  <td className="px-3 py-2.5">
-                    <Link href={`/players/${p.id}`}>
-                      <span className="font-medium text-foreground hover:text-primary cursor-pointer whitespace-nowrap">{p.name}</span>
-                    </Link>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      {p.nationality && <p className="text-[10px] text-muted-foreground">{p.nationality}</p>}
-                      {(p as { source?: string | null }).source === "manual" && (
-                        <span title="Adicionado por visualização" className="inline-flex items-center gap-0.5 text-[9px] text-amber-600/80 font-medium">
-                          <Eye className="w-2.5 h-2.5" />
-                          viz.
-                        </span>
-                      )}
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <PlayerAvatar
+                        name={p.name}
+                        photoUrl={(p as { photoUrl?: string | null }).photoUrl}
+                      />
+                      <div className="min-w-0">
+                        <Link href={`/players/${p.id}`}>
+                          <span className="font-medium text-foreground hover:text-primary cursor-pointer whitespace-nowrap">{p.name}</span>
+                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          {p.nationality && <p className="text-[10px] text-muted-foreground">{p.nationality}</p>}
+                          {(p as { source?: string | null }).source === "manual" && (
+                            <span title="Adicionado por visualização" className="inline-flex items-center gap-0.5 text-[9px] text-amber-600/80 font-medium">
+                              <Eye className="w-2.5 h-2.5" />
+                              viz.
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td className="px-3 py-2.5"><PositionBadge position={p.position ?? null} /></td>

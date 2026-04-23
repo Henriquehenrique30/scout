@@ -5,6 +5,7 @@ import leaguesRouter from "./leagues";
 import playersRouter from "./players";
 import pipelineRouter from "./pipeline";
 import dashboardRouter from "./dashboard";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -19,6 +20,7 @@ function requireAuth(req: Request, res: Response, next: NextFunction): void {
 
 router.use(healthRouter);
 router.use(requireAuth as any);
+router.use(adminRouter);
 router.use(leaguesRouter);
 router.use(playersRouter);
 router.use(pipelineRouter);

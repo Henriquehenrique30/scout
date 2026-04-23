@@ -18,6 +18,15 @@ A full-stack web application for a football club's scouting department to manage
 - **Frontend**: React + Vite + Tailwind CSS + Shadcn/ui
 - **Routing**: Wouter
 
+## Authentication
+
+- Clerk-managed auth (Replit provisioned)
+- Landing page for unauthenticated users + branded sign-in at /sign-in
+- All routes and API endpoints protected
+- Admin page at /admin — requires ADMIN_USER_IDS env var with comma-separated Clerk user IDs
+- Layout shows logged-in user initials/avatar + logout button
+- **Setup**: sign in → visit /admin → copy your user ID → set ADMIN_USER_IDS env var → restart
+
 ## Features
 
 ### Home Dashboard
