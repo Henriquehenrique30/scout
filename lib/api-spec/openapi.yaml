@@ -522,12 +522,18 @@ components:
           nullable: true
           additionalProperties:
             type: number
+        minutesPlayed:
+          type: integer
+          nullable: true
+        matchesPlayed:
+          type: integer
+          nullable: true
         kpiDefense:
           type: object
           nullable: true
           additionalProperties:
             type: number
-        kpiGoalkeeper:
+        kpiPasses:
           type: object
           nullable: true
           additionalProperties:
@@ -600,12 +606,18 @@ components:
           nullable: true
           additionalProperties:
             type: number
+        minutesPlayed:
+          type: integer
+          nullable: true
+        matchesPlayed:
+          type: integer
+          nullable: true
         kpiDefense:
           type: object
           nullable: true
           additionalProperties:
             type: number
-        kpiGoalkeeper:
+        kpiPasses:
           type: object
           nullable: true
           additionalProperties:

@@ -9,8 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { useCreateLeague, useImportLeagueCsv, getListLeaguesQueryKey } from "@workspace/api-client-react";
+import { useCreateLeague, getListLeaguesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,28 +25,21 @@ type FormData = z.infer<typeof schema>;
 
 export default function LeagueNew() {
   const [, setLocation] = useLocation();
-  const [csvData, setCsvData] = useState("");
-  const [csvFileName, setCsvFileName] = useState("");
+  const [xlsxFile, setXlsxFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setCsvFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setCsvData((ev.target?.result as string) ?? "");
-    };
-    reader.readAsText(file, "UTF-8");
+    if (file) setXlsxFile(file);
   };
 
   const clearFile = () => {
-    setCsvData("");
-    setCsvFileName("");
+    setXlsxFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
+
   const createLeague = useCreateLeague();
-  const importCsv = useImportLeagueCsv();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -70,23 +62,23 @@ export default function LeagueNew() {
       {
         onSuccess: async (league) => {
           queryClient.invalidateQueries({ queryKey: getListLeaguesQueryKey() });
-          if (csvData.trim() && data.type === "wyscout") {
-            importCsv.mutate(
-              { id: league.id, data: { csvData } },
-              {
-                onSuccess: (result) => {
-                  toast({
-                    title: "Liga criada com sucesso",
-                    description: `${result.imported} jogadores importados do CSV`,
-                  });
-                  setLocation(`/leagues/${league.id}`);
-                },
-                onError: () => {
-                  toast({ title: "Liga criada, mas falha no CSV", variant: "destructive" });
-                  setLocation(`/leagues/${league.id}`);
-                },
-              }
-            );
+          if (xlsxFile) {
+            setImporting(true);
+            try {
+              const fd = new FormData();
+              fd.append("file", xlsxFile);
+              const res = await fetch(`/api/leagues/${league.id}/import-xlsx`, { method: "POST", body: fd });
+              const result = await res.json();
+              toast({
+                title: "Liga criada com sucesso",
+                description: `${result.imported ?? 0} jogadores importados do arquivo`,
+              });
+            } catch {
+              toast({ title: "Liga criada, mas falha na importação", variant: "destructive" });
+            } finally {
+              setImporting(false);
+              setLocation(`/leagues/${league.id}`);
+            }
           } else {
             toast({ title: "Liga criada com sucesso" });
             setLocation(`/leagues/${league.id}`);
@@ -172,22 +164,24 @@ export default function LeagueNew() {
                 <div className="border rounded-lg p-4 bg-muted/30 space-y-3">
                   <div className="flex items-center gap-2">
                     <Upload className="w-4 h-4 text-muted-foreground" />
-                    <p className="text-sm font-medium">Importar Dados Wyscout (CSV)</p>
+                    <p className="text-sm font-medium">Importar Jogadores (Excel .xlsx)</p>
+                    <span className="text-xs text-muted-foreground">— opcional</span>
                   </div>
-
-                  {/* File picker */}
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,text/csv"
+                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     className="hidden"
                     onChange={handleFileChange}
                   />
-                  {csvFileName ? (
-                    <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2">
+                  {xlsxFile ? (
+                    <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2.5">
                       <FileUp className="w-4 h-4 text-primary shrink-0" />
-                      <span className="text-sm flex-1 truncate text-primary font-medium">{csvFileName}</span>
-                      <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-primary font-medium truncate">{xlsxFile.name}</p>
+                        <p className="text-xs text-muted-foreground">{(xlsxFile.size / 1024).toFixed(1)} KB</p>
+                      </div>
+                      <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground shrink-0">
                         <X className="w-4 h-4" />
                       </button>
                     </div>
@@ -195,27 +189,19 @@ export default function LeagueNew() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors py-5 text-muted-foreground"
+                      className="w-full flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors py-6 text-muted-foreground"
                     >
-                      <FileUp className="w-5 h-5" />
-                      <span className="text-sm font-medium">Clique para selecionar o arquivo .csv</span>
-                      <span className="text-xs">ou cole o conteudo abaixo</span>
+                      <FileUp className="w-6 h-6" />
+                      <span className="text-sm font-medium">Clique para selecionar o arquivo .xlsx</span>
+                      <span className="text-xs">Arquivo exportado do Wyscout com os KPIs dos jogadores</span>
                     </button>
                   )}
-
-                  <Textarea
-                    data-testid="textarea-csv-data"
-                    value={csvData}
-                    onChange={(e) => { setCsvData(e.target.value); setCsvFileName(""); }}
-                    placeholder="Player,Position,Team,Age,..."
-                    className="font-mono text-xs h-28"
-                  />
                 </div>
               )}
 
               <div className="flex gap-3 pt-2">
-                <Button type="submit" data-testid="button-submit-league" disabled={createLeague.isPending}>
-                  {createLeague.isPending ? "Salvando..." : "Criar Liga"}
+                <Button type="submit" data-testid="button-submit-league" disabled={createLeague.isPending || importing}>
+                  {importing ? "Importando..." : createLeague.isPending ? "Salvando..." : "Criar Liga"}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setLocation("/leagues")}>Cancelar</Button>
               </div>

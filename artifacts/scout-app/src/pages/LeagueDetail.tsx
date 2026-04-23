@@ -5,8 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { useGetLeague, useImportLeagueCsv, getGetLeagueQueryKey } from "@workspace/api-client-react";
+import { useGetLeague, getGetLeagueQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
@@ -21,44 +20,40 @@ export default function LeagueDetail() {
   const numId = parseInt(id ?? "", 10);
   const [, setLocation] = useLocation();
   const { data: league, isLoading } = useGetLeague(numId, { query: { enabled: !!numId, queryKey: getGetLeagueQueryKey(numId) } });
-  const importCsv = useImportLeagueCsv();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [csvData, setCsvData] = useState("");
-  const [csvFileName, setCsvFileName] = useState("");
-  const [showCsv, setShowCsv] = useState(false);
+  const [xlsxFile, setXlsxFile] = useState<File | null>(null);
+  const [showImport, setShowImport] = useState(false);
+  const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setCsvFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (ev) => setCsvData((ev.target?.result as string) ?? "");
-    reader.readAsText(file, "UTF-8");
+    if (file) setXlsxFile(file);
   };
 
   const clearFile = () => {
-    setCsvData("");
-    setCsvFileName("");
+    setXlsxFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleImport = () => {
-    if (!csvData.trim()) return;
-    importCsv.mutate(
-      { id: numId, data: { csvData } },
-      {
-        onSuccess: (result) => {
-          toast({ title: `${result.imported} jogadores importados` });
-          setCsvData("");
-          setCsvFileName("");
-          setShowCsv(false);
-          queryClient.invalidateQueries({ queryKey: getGetLeagueQueryKey(numId) });
-        },
-        onError: () => toast({ title: "Erro na importacao", variant: "destructive" }),
-      }
-    );
+  const handleImport = async () => {
+    if (!xlsxFile) return;
+    setImporting(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", xlsxFile);
+      const res = await fetch(`/api/leagues/${numId}/import-xlsx`, { method: "POST", body: fd });
+      const result = await res.json();
+      toast({ title: `${result.imported ?? 0} jogadores importados` });
+      clearFile();
+      setShowImport(false);
+      queryClient.invalidateQueries({ queryKey: getGetLeagueQueryKey(numId) });
+    } catch {
+      toast({ title: "Erro na importação", variant: "destructive" });
+    } finally {
+      setImporting(false);
+    }
   };
 
   if (isLoading) return <div className="p-6"><Skeleton className="h-96" /></div>;
@@ -86,9 +81,9 @@ export default function LeagueDetail() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowCsv(!showCsv)}>
+          <Button variant="outline" size="sm" onClick={() => setShowImport(!showImport)}>
             <Upload className="w-4 h-4 mr-2" />
-            Importar CSV
+            Importar .xlsx
           </Button>
           <Link href={`/leagues/${numId}/edit`}>
             <Button size="sm">
@@ -110,28 +105,28 @@ export default function LeagueDetail() {
         </div>
       </div>
 
-      {/* CSV Import */}
-      {showCsv && (
+      {/* XLSX Import */}
+      {showImport && (
         <Card className="border-card-border border-primary/30 bg-primary/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Importar Jogadores via CSV (Wyscout)</CardTitle>
+            <CardTitle className="text-sm">Importar Jogadores via Excel (.xlsx)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {/* Hidden file input */}
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={handleFileChange}
             />
-
-            {/* File status or drop zone */}
-            {csvFileName ? (
-              <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-background px-3 py-2">
+            {xlsxFile ? (
+              <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-background px-3 py-2.5">
                 <FileUp className="w-4 h-4 text-primary shrink-0" />
-                <span className="text-sm flex-1 truncate text-primary font-medium">{csvFileName}</span>
-                <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-primary font-medium truncate">{xlsxFile.name}</p>
+                  <p className="text-xs text-muted-foreground">{(xlsxFile.size / 1024).toFixed(1)} KB</p>
+                </div>
+                <button type="button" onClick={clearFile} className="text-muted-foreground hover:text-foreground shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -139,26 +134,18 @@ export default function LeagueDetail() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-primary/30 hover:border-primary/60 hover:bg-primary/5 transition-colors py-4 text-muted-foreground"
+                className="w-full flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-primary/30 hover:border-primary/60 hover:bg-primary/5 transition-colors py-5 text-muted-foreground"
               >
                 <FileUp className="w-5 h-5" />
-                <span className="text-sm font-medium">Clique para selecionar o arquivo .csv</span>
-                <span className="text-xs">ou cole o conteudo abaixo</span>
+                <span className="text-sm font-medium">Clique para selecionar o arquivo .xlsx</span>
+                <span className="text-xs">Arquivo exportado do Wyscout com os KPIs dos jogadores</span>
               </button>
             )}
-
-            <Textarea
-              data-testid="textarea-import-csv"
-              value={csvData}
-              onChange={(e) => { setCsvData(e.target.value); setCsvFileName(""); }}
-              placeholder="Player,Position,Team,Age,Nationality,..."
-              className="font-mono text-xs h-28"
-            />
             <div className="flex gap-2">
-              <Button size="sm" onClick={handleImport} disabled={importCsv.isPending || !csvData.trim()}>
-                {importCsv.isPending ? "Importando..." : "Importar"}
+              <Button size="sm" onClick={handleImport} disabled={importing || !xlsxFile}>
+                {importing ? "Importando..." : "Importar"}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => { setShowCsv(false); clearFile(); }}>Cancelar</Button>
+              <Button size="sm" variant="outline" onClick={() => { setShowImport(false); clearFile(); }}>Cancelar</Button>
             </div>
           </CardContent>
         </Card>

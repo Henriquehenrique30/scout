@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Plus, X, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -25,22 +25,82 @@ const schema = z.object({
   contractUntil: z.string().optional(),
   status: z.enum(["scouted", "monitored", "our_player"]),
   marketValue: z.string().optional(),
+  minutesPlayed: z.string().optional(),
+  matchesPlayed: z.string().optional(),
   photoUrl: z.string().optional(),
   notes: z.string().optional(),
 });
 
 type FormData = z.infer<typeof schema>;
 
-const KPI_GROUPS = [
-  { key: "kpiAttack", label: "Ataque" },
-  { key: "kpiCreation", label: "Criacao" },
-  { key: "kpi1x1", label: "1x1" },
-  { key: "kpiDefense", label: "Defesa" },
-  { key: "kpiGoalkeeper", label: "Goleiro" },
-  { key: "kpiDiscipline", label: "Disciplina" },
+interface KpiFieldDef { key: string; label: string; suffix?: string }
+interface KpiGroupDef { key: string; label: string; fields: KpiFieldDef[] }
+
+const KPI_GROUPS: KpiGroupDef[] = [
+  {
+    key: "kpiAttack", label: "Ataque",
+    fields: [
+      { key: "goals90", label: "Golos/90" },
+      { key: "xg90", label: "xG/90" },
+      { key: "shots90", label: "Remates/90" },
+      { key: "shotsOnTargetPct", label: "Remates à baliza", suffix: "%" },
+      { key: "touchesArea90", label: "Toques na área/90" },
+    ],
+  },
+  {
+    key: "kpiCreation", label: "Criação",
+    fields: [
+      { key: "assists90", label: "Assistências/90" },
+      { key: "xA90", label: "xA/90" },
+      { key: "keyPasses90", label: "Passes chave/90" },
+      { key: "crosses90", label: "Cruzamentos/90" },
+      { key: "crossesAccuratePct", label: "Cruzamentos certos", suffix: "%" },
+      { key: "penAreaPasses90", label: "Passes para área/90" },
+    ],
+  },
+  {
+    key: "kpiPasses", label: "Passes",
+    fields: [
+      { key: "passes90", label: "Passes/90" },
+      { key: "passesAccuratePct", label: "Passes certos", suffix: "%" },
+      { key: "progressivePasses90", label: "Passes progressivos/90" },
+      { key: "finalThirdPasses90", label: "Passes terço final/90" },
+      { key: "smartPasses90", label: "Passes inteligentes/90" },
+    ],
+  },
+  {
+    key: "kpi1x1", label: "1x1",
+    fields: [
+      { key: "dribbles90", label: "Dribles/90" },
+      { key: "dribblesSuccessPct", label: "Dribles com sucesso", suffix: "%" },
+      { key: "offensiveDuels90", label: "Duelos ofensivos/90" },
+      { key: "offensiveDuelsWonPct", label: "Duelos of. ganhos", suffix: "%" },
+      { key: "progressiveRuns90", label: "Corridas progressivas/90" },
+      { key: "accelerations90", label: "Acelerações/90" },
+    ],
+  },
+  {
+    key: "kpiDefense", label: "Defesa",
+    fields: [
+      { key: "defensiveActions90", label: "Ações defensivas/90" },
+      { key: "interceptions90", label: "Interseções/90" },
+      { key: "defensiveDuels90", label: "Duelos defensivos/90" },
+      { key: "defensiveDuelsWonPct", label: "Duelos def. ganhos", suffix: "%" },
+      { key: "aerialDuels90", label: "Duelos aéreos/90" },
+      { key: "aerialDuelsWonPct", label: "Aéreos ganhos", suffix: "%" },
+    ],
+  },
+  {
+    key: "kpiDiscipline", label: "Disciplina",
+    fields: [
+      { key: "fouls90", label: "Faltas/90" },
+      { key: "yellowCards90", label: "Cartões amarelos/90" },
+      { key: "redCards90", label: "Cartões vermelhos/90" },
+    ],
+  },
 ];
 
-type KpiData = Record<string, Record<string, string>>;
+type KpiValues = Record<string, Record<string, string>>;
 
 export default function PlayerEdit() {
   const { id } = useParams();
@@ -51,12 +111,16 @@ export default function PlayerEdit() {
   const { data: leagues } = useListLeagues();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [kpiData, setKpiData] = useState<KpiData>({});
+  const [kpiValues, setKpiValues] = useState<KpiValues>({});
   const [openKpis, setOpenKpis] = useState<Record<string, boolean>>({});
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", nationality: "", position: "", age: "", leagueId: "", club: "", contractUntil: "", status: "scouted", marketValue: "", photoUrl: "", notes: "" },
+    defaultValues: {
+      name: "", nationality: "", position: "", age: "", leagueId: "", club: "",
+      contractUntil: "", status: "scouted", marketValue: "", minutesPlayed: "",
+      matchesPlayed: "", photoUrl: "", notes: "",
+    },
   });
 
   useEffect(() => {
@@ -71,39 +135,39 @@ export default function PlayerEdit() {
         contractUntil: player.contractUntil ?? "",
         status: player.status as "scouted" | "monitored" | "our_player",
         marketValue: player.marketValue ? String(player.marketValue) : "",
+        minutesPlayed: (player as { minutesPlayed?: number | null }).minutesPlayed ? String((player as { minutesPlayed?: number | null }).minutesPlayed) : "",
+        matchesPlayed: (player as { matchesPlayed?: number | null }).matchesPlayed ? String((player as { matchesPlayed?: number | null }).matchesPlayed) : "",
         photoUrl: player.photoUrl ?? "",
         notes: player.notes ?? "",
       });
 
-      const kpis: KpiData = {};
+      const loaded: KpiValues = {};
       KPI_GROUPS.forEach(({ key }) => {
-        const k = player[key as keyof typeof player] as Record<string, number> | null;
-        if (k) kpis[key] = Object.fromEntries(Object.entries(k).map(([n, v]) => [n, String(v)]));
+        const grp = (player as Record<string, unknown>)[key] as Record<string, number> | null;
+        if (grp) loaded[key] = Object.fromEntries(Object.entries(grp).map(([k, v]) => [k, String(v)]));
       });
-      setKpiData(kpis);
+      setKpiValues(loaded);
     }
   }, [player]);
 
   const toggleKpi = (key: string) => setOpenKpis((p) => ({ ...p, [key]: !p[key] }));
-  const addKpiRow = (group: string) => setKpiData((prev) => ({ ...prev, [group]: { ...prev[group], "": "" } }));
-  const updateKpiKey = (group: string, oldKey: string, newKey: string) => {
-    setKpiData((prev) => {
-      const grp = { ...prev[group] };
-      const val = grp[oldKey];
-      delete grp[oldKey];
-      grp[newKey] = val ?? "";
-      return { ...prev, [group]: grp };
-    });
+
+  const setKpiField = (group: string, field: string, val: string) => {
+    setKpiValues((prev) => ({ ...prev, [group]: { ...prev[group], [field]: val } }));
   };
-  const updateKpiValue = (group: string, key: string, value: string) => setKpiData((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }));
-  const removeKpiRow = (group: string, key: string) => {
-    setKpiData((prev) => { const grp = { ...prev[group] }; delete grp[key]; return { ...prev, [group]: grp }; });
+
+  const buildKpi = (group: string) => {
+    const grp = kpiValues[group];
+    if (!grp) return null;
+    const result: Record<string, number> = {};
+    for (const [k, v] of Object.entries(grp)) {
+      const n = parseFloat(v);
+      if (!isNaN(n)) result[k] = n;
+    }
+    return Object.keys(result).length > 0 ? result : null;
   };
 
   const onSubmit = (data: FormData) => {
-    const toNumericKpi = (grp: Record<string, string>) =>
-      Object.fromEntries(Object.entries(grp).filter(([k]) => k).map(([k, v]) => [k, parseFloat(v) || 0]));
-
     updatePlayer.mutate(
       {
         id: numId,
@@ -117,14 +181,16 @@ export default function PlayerEdit() {
           contractUntil: data.contractUntil || null,
           status: data.status,
           marketValue: data.marketValue ? parseFloat(data.marketValue) : null,
+          minutesPlayed: data.minutesPlayed ? parseInt(data.minutesPlayed, 10) : null,
+          matchesPlayed: data.matchesPlayed ? parseInt(data.matchesPlayed, 10) : null,
           photoUrl: data.photoUrl || null,
           notes: data.notes || null,
-          kpiAttack: kpiData.kpiAttack ? toNumericKpi(kpiData.kpiAttack) : null,
-          kpiCreation: kpiData.kpiCreation ? toNumericKpi(kpiData.kpiCreation) : null,
-          kpi1x1: kpiData.kpi1x1 ? toNumericKpi(kpiData.kpi1x1) : null,
-          kpiDefense: kpiData.kpiDefense ? toNumericKpi(kpiData.kpiDefense) : null,
-          kpiGoalkeeper: kpiData.kpiGoalkeeper ? toNumericKpi(kpiData.kpiGoalkeeper) : null,
-          kpiDiscipline: kpiData.kpiDiscipline ? toNumericKpi(kpiData.kpiDiscipline) : null,
+          kpiAttack: buildKpi("kpiAttack"),
+          kpiCreation: buildKpi("kpiCreation"),
+          kpiPasses: buildKpi("kpiPasses"),
+          kpi1x1: buildKpi("kpi1x1"),
+          kpiDefense: buildKpi("kpiDefense"),
+          kpiDiscipline: buildKpi("kpiDiscipline"),
         },
       },
       {
@@ -156,7 +222,7 @@ export default function PlayerEdit() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           <Card className="border-card-border">
-            <CardHeader><CardTitle className="text-base">Informacoes Gerais</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Informações Gerais</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="name" render={({ field }) => (
@@ -166,7 +232,7 @@ export default function PlayerEdit() {
                   <FormItem><FormLabel>Nacionalidade</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="position" render={({ field }) => (
-                  <FormItem><FormLabel>Posicao</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>Posição</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="age" render={({ field }) => (
                   <FormItem><FormLabel>Idade</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
@@ -187,7 +253,7 @@ export default function PlayerEdit() {
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="contractUntil" render={({ field }) => (
-                  <FormItem><FormLabel>Contrato ate</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>Contrato até</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="status" render={({ field }) => (
                   <FormItem>
@@ -203,6 +269,12 @@ export default function PlayerEdit() {
                     <FormMessage />
                   </FormItem>
                 )} />
+                <FormField control={form.control} name="minutesPlayed" render={({ field }) => (
+                  <FormItem><FormLabel>Minutos Jogados</FormLabel><FormControl><Input type="number" placeholder="Ex: 1800" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="matchesPlayed" render={({ field }) => (
+                  <FormItem><FormLabel>Partidas Jogadas</FormLabel><FormControl><Input type="number" placeholder="Ex: 20" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
                 <FormField control={form.control} name="marketValue" render={({ field }) => (
                   <FormItem><FormLabel>Valor de Mercado (R$)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
@@ -210,7 +282,7 @@ export default function PlayerEdit() {
                   <FormItem className="col-span-2"><FormLabel>URL da Foto</FormLabel><FormControl><Input placeholder="https://..." {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="notes" render={({ field }) => (
-                  <FormItem className="col-span-2"><FormLabel>Observacoes</FormLabel><FormControl><Textarea className="resize-none" rows={3} {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem className="col-span-2"><FormLabel>Observações</FormLabel><FormControl><Textarea className="resize-none" rows={3} {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
               </div>
             </CardContent>
@@ -218,37 +290,47 @@ export default function PlayerEdit() {
 
           <Card className="border-card-border">
             <CardHeader><CardTitle className="text-base">KPIs por Grupo</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {KPI_GROUPS.map(({ key, label }) => (
-                <div key={key} className="border border-border rounded-lg overflow-hidden">
-                  <button type="button" onClick={() => toggleKpi(key)} className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/40 transition-colors text-left">
-                    <span className="text-sm font-medium text-foreground">{label}</span>
-                    <div className="flex items-center gap-2">
-                      {Object.keys(kpiData[key] ?? {}).length > 0 && <span className="text-xs text-muted-foreground">{Object.keys(kpiData[key]).length} metricas</span>}
-                      {openKpis[key] ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
-                    </div>
-                  </button>
-                  {openKpis[key] && (
-                    <div className="border-t border-border p-3 space-y-2 bg-muted/20">
-                      {Object.entries(kpiData[key] ?? {}).map(([k, v], idx) => (
-                        <div key={idx} className="flex gap-2 items-center">
-                          <Input placeholder="Metrica" value={k} onChange={(e) => updateKpiKey(key, k, e.target.value)} className="flex-1 h-8 text-xs" />
-                          <Input placeholder="Valor" type="number" value={v} onChange={(e) => updateKpiValue(key, k, e.target.value)} className="w-24 h-8 text-xs" />
-                          <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeKpiRow(key, k)}><X className="w-3.5 h-3.5" /></Button>
+            <CardContent className="space-y-2">
+              {KPI_GROUPS.map(({ key, label, fields }) => {
+                const filledCount = fields.filter((f) => kpiValues[key]?.[f.key] !== undefined && kpiValues[key][f.key] !== "").length;
+                return (
+                  <div key={key} className="border border-border rounded-lg overflow-hidden">
+                    <button type="button" onClick={() => toggleKpi(key)} className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/40 transition-colors text-left">
+                      <span className="text-sm font-medium text-foreground">{label}</span>
+                      <div className="flex items-center gap-2">
+                        {filledCount > 0 && <span className="text-xs text-muted-foreground">{filledCount}/{fields.length} preenchidos</span>}
+                        {openKpis[key] ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+                      </div>
+                    </button>
+                    {openKpis[key] && (
+                      <div className="border-t border-border p-4 bg-muted/20">
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                          {fields.map((f) => (
+                            <div key={f.key}>
+                              <label className="text-xs font-medium text-muted-foreground block mb-1">
+                                {f.label}{f.suffix ? ` (${f.suffix})` : ""}
+                              </label>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                placeholder="—"
+                                className="h-8 text-xs"
+                                value={kpiValues[key]?.[f.key] ?? ""}
+                                onChange={(e) => setKpiField(key, f.key, e.target.value)}
+                              />
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                      <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={() => addKpiRow(key)}>
-                        <Plus className="w-3 h-3 mr-1" />Adicionar metrica
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </CardContent>
           </Card>
 
           <div className="flex gap-3">
-            <Button type="submit" disabled={updatePlayer.isPending}>{updatePlayer.isPending ? "Salvando..." : "Salvar Alteracoes"}</Button>
+            <Button type="submit" disabled={updatePlayer.isPending}>{updatePlayer.isPending ? "Salvando..." : "Salvar Alterações"}</Button>
             <Button type="button" variant="outline" onClick={() => setLocation(`/players/${numId}`)}>Cancelar</Button>
           </div>
         </form>

@@ -44,7 +44,7 @@ export type PlayerKpi1x1 = { [key: string]: number } | null;
 
 export type PlayerKpiDefense = { [key: string]: number } | null;
 
-export type PlayerKpiGoalkeeper = { [key: string]: number } | null;
+export type PlayerKpiPasses = { [key: string]: number } | null;
 
 export type PlayerKpiDiscipline = { [key: string]: number } | null;
 
@@ -65,8 +65,10 @@ export interface Player {
   kpiAttack?: PlayerKpiAttack;
   kpiCreation?: PlayerKpiCreation;
   kpi1x1?: PlayerKpi1x1;
+  minutesPlayed?: number | null;
+  matchesPlayed?: number | null;
   kpiDefense?: PlayerKpiDefense;
-  kpiGoalkeeper?: PlayerKpiGoalkeeper;
+  kpiPasses?: PlayerKpiPasses;
   kpiDiscipline?: PlayerKpiDiscipline;
   createdAt: string;
   updatedAt: string;
@@ -120,7 +122,7 @@ export type CreatePlayerBodyKpi1x1 = { [key: string]: number } | null;
 
 export type CreatePlayerBodyKpiDefense = { [key: string]: number } | null;
 
-export type CreatePlayerBodyKpiGoalkeeper = { [key: string]: number } | null;
+export type CreatePlayerBodyKpiPasses = { [key: string]: number } | null;
 
 export type CreatePlayerBodyKpiDiscipline = { [key: string]: number } | null;
 
@@ -139,8 +141,10 @@ export interface CreatePlayerBody {
   kpiAttack?: CreatePlayerBodyKpiAttack;
   kpiCreation?: CreatePlayerBodyKpiCreation;
   kpi1x1?: CreatePlayerBodyKpi1x1;
+  minutesPlayed?: number | null;
+  matchesPlayed?: number | null;
   kpiDefense?: CreatePlayerBodyKpiDefense;
-  kpiGoalkeeper?: CreatePlayerBodyKpiGoalkeeper;
+  kpiPasses?: CreatePlayerBodyKpiPasses;
   kpiDiscipline?: CreatePlayerBodyKpiDiscipline;
 }
 
