@@ -49,4 +49,13 @@ router.put("/pipeline/:id", async (req, res): Promise<void> => {
   res.json(await enrichEntry(entry));
 });
 
+router.delete("/pipeline/:id", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(raw, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  await db.delete(pipelineTable).where(eq(pipelineTable.id, id));
+  res.sendStatus(204);
+});
+
 export default router;

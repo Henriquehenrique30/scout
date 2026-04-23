@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Plus, GitBranch, ArrowRight } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,15 +21,15 @@ import { useToast } from "@/hooks/use-toast";
 const STAGES = [
   { key: "interest", label: "Interesse", color: "bg-slate-100 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700" },
   { key: "contact", label: "Contato", color: "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800" },
-  { key: "negotiation", label: "Negociacao", color: "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800" },
-  { key: "board_approval", label: "Aprovacao Diretoria", color: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-800" },
+  { key: "negotiation", label: "Negociação", color: "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800" },
+  { key: "board_approval", label: "Aprovação Diretoria", color: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-800" },
   { key: "signed", label: "Assinado", color: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800" },
   { key: "rejected", label: "Rejeitado", color: "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800" },
 ];
 
 export default function Pipeline() {
   const { data: pipeline, isLoading } = useListPipeline();
-  const { data: players } = useListPlayers({ status: "monitored" });
+  const { data: allPlayers } = useListPlayers({});
   const createEntry = useCreatePipelineEntry();
   const updateEntry = useUpdatePipelineEntry();
   const queryClient = useQueryClient();
@@ -38,9 +37,15 @@ export default function Pipeline() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<{ id: number; playerId: number; stage: string; notes: string | null } | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [formPlayerId, setFormPlayerId] = useState("");
   const [formStage, setFormStage] = useState("interest");
   const [formNotes, setFormNotes] = useState("");
+
+  const monitoredPlayers = (allPlayers ?? []).filter(
+    (p) => (p as { status?: string | null }).status != null
+  );
 
   const handleCreate = () => {
     if (!formPlayerId) return;
@@ -75,17 +80,29 @@ export default function Pipeline() {
     );
   };
 
+  const handleDelete = async (id: number) => {
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/pipeline/${id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 204) throw new Error("Falha");
+      queryClient.invalidateQueries({ queryKey: getListPipelineQueryKey() });
+      toast({ title: "Removido do pipeline" });
+    } catch {
+      toast({ title: "Erro ao remover", variant: "destructive" });
+    } finally {
+      setDeletingId(null);
+      setDeleteConfirmId(null);
+      setEditEntry(null);
+    }
+  };
+
   const moveStage = (entry: { id: number; playerId: number; stage: string; notes: string | null }, direction: number) => {
     const idx = STAGES.findIndex((s) => s.key === entry.stage);
     const newIdx = Math.max(0, Math.min(STAGES.length - 1, idx + direction));
     if (newIdx === idx) return;
     updateEntry.mutate(
       { id: entry.id, data: { playerId: entry.playerId, stage: STAGES[newIdx].key as Parameters<typeof updateEntry.mutate>[0]["data"]["stage"], notes: entry.notes || null } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListPipelineQueryKey() });
-        },
-      }
+      { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListPipelineQueryKey() }); } }
     );
   };
 
@@ -93,8 +110,8 @@ export default function Pipeline() {
     <div className="p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Pipeline de Contratacao</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Acompanhe o status das negociacoes com jogadores monitorados</p>
+          <h1 className="text-2xl font-bold text-foreground">Pipeline de Contratação</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Acompanhe o status das negociações com jogadores monitorados</p>
         </div>
         <Button data-testid="button-add-pipeline" onClick={() => setAddOpen(true)}>
           <Plus className="w-4 h-4 mr-2" />
@@ -148,6 +165,13 @@ export default function Pipeline() {
                         >
                           &rsaquo;
                         </button>
+                        <button
+                          onClick={() => setDeleteConfirmId(entry.id)}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-muted hover:bg-red-100 hover:text-red-600 text-muted-foreground transition-colors"
+                          title="Remover do pipeline"
+                        >
+                          <Trash2 className="w-2.5 h-2.5" />
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -170,7 +194,9 @@ export default function Pipeline() {
                   <SelectValue placeholder="Selecione o jogador" />
                 </SelectTrigger>
                 <SelectContent>
-                  {players?.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
+                  {monitoredPlayers.map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -187,7 +213,7 @@ export default function Pipeline() {
             </div>
             <div className="space-y-1.5">
               <Label>Notas</Label>
-              <Textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} placeholder="Observacoes sobre a negociacao..." className="resize-none" rows={3} />
+              <Textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} placeholder="Observações sobre a negociação..." className="resize-none" rows={3} />
             </div>
           </div>
           <DialogFooter>
@@ -221,15 +247,44 @@ export default function Pipeline() {
                 <Textarea value={editEntry.notes ?? ""} onChange={(e) => setEditEntry({ ...editEntry, notes: e.target.value })} className="resize-none" rows={3} />
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setEditEntry(null)}>Cancelar</Button>
-              <Button onClick={handleUpdate} disabled={updateEntry.isPending}>
-                {updateEntry.isPending ? "Salvando..." : "Salvar"}
+            <DialogFooter className="gap-2 sm:justify-between">
+              <Button
+                variant="ghost"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5"
+                onClick={() => setDeleteConfirmId(editEntry.id)}
+                disabled={deletingId === editEntry.id}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Remover do Pipeline
               </Button>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setEditEntry(null)}>Cancelar</Button>
+                <Button onClick={handleUpdate} disabled={updateEntry.isPending}>
+                  {updateEntry.isPending ? "Salvando..." : "Salvar"}
+                </Button>
+              </div>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={deleteConfirmId !== null} onOpenChange={() => setDeleteConfirmId(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Remover do Pipeline?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">O jogador será removido do fluxo de contratação. Esta ação não pode ser desfeita.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>Cancelar</Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteConfirmId !== null && handleDelete(deleteConfirmId)}
+              disabled={deletingId !== null}
+            >
+              {deletingId !== null ? "Removendo..." : "Remover"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

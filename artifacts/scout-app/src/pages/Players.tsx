@@ -145,6 +145,7 @@ export default function Players() {
   const search = useSearch();
   const urlParams = new URLSearchParams(search);
   const [nameSearch, setNameSearch] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "manual" | "wyscout">("all");
   const [activeKpiGroup, setActiveKpiGroup] = useState<string | null>(null);
   const [kpiFilters, setKpiFilters] = useState<KpiFilters>({});
   const [showFilters, setShowFilters] = useState(false);
@@ -208,6 +209,7 @@ export default function Players() {
   const filtered = useMemo(() => {
     let list = monitoredPlayers;
 
+    if (sourceFilter !== "all") list = list.filter((p) => (p as { source?: string | null }).source === sourceFilter);
     if (nameSearch) list = list.filter((p) => p.name.toLowerCase().includes(nameSearch.toLowerCase()));
     if (positionsFilter.length > 0) list = list.filter((p) => { const pp = primaryPosition(p.position); return pp && positionsFilter.includes(pp); });
 
@@ -278,7 +280,7 @@ export default function Players() {
         </Link>
       </div>
 
-      {/* Search + position filter */}
+      {/* Search + filters row */}
       <div className="flex gap-3 flex-wrap items-center">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-muted-foreground" />
@@ -287,6 +289,23 @@ export default function Players() {
         {allPositions.length > 0 && (
           <PositionFilterDropdown positions={allPositions} selected={positionsFilter} onChange={setPositionsFilter} />
         )}
+        {/* Source filter */}
+        <div className="flex items-center rounded-md border border-input bg-background overflow-hidden text-xs">
+          {(["all", "wyscout", "manual"] as const).map((val) => {
+            const label = val === "all" ? "Todos" : val === "wyscout" ? "Dados" : "Visualização";
+            const active = sourceFilter === val;
+            return (
+              <button
+                key={val}
+                onClick={() => setSourceFilter(val)}
+                className={`px-3 py-1.5 transition-colors border-r border-input last:border-r-0 ${active ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:bg-muted"}`}
+              >
+                {val === "manual" && <Eye className="w-3 h-3 inline mr-1 text-amber-500" />}
+                {label}
+              </button>
+            );
+          })}
+        </div>
         <Badge variant="secondary" className="self-center">{filtered.length} jogadores</Badge>
       </div>
 
