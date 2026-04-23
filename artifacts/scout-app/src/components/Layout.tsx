@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Globe, Users, GitBranch, ChevronRight, Trophy } from "lucide-react";
+import { LayoutDashboard, Globe, Users, GitBranch, ChevronRight, Trophy, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useUser, useClerk } from "@clerk/react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -11,6 +12,8 @@ const navItems = [
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const { user } = useUser();
+  const { signOut } = useClerk();
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -67,8 +70,27 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </Link>
         </nav>
 
-        {/* Footer */}
-        <div className="px-4 py-3 border-t border-sidebar-border">
+        {/* Footer / user */}
+        <div className="px-3 py-3 border-t border-sidebar-border space-y-2">
+          {user && (
+            <div className="flex items-center gap-2 px-2">
+              <div className="w-7 h-7 rounded-full bg-sidebar-primary flex items-center justify-center flex-shrink-0 text-sidebar-primary-foreground text-[10px] font-bold uppercase">
+                {(user.firstName?.[0] ?? user.emailAddresses[0]?.emailAddress?.[0] ?? "?").toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-medium text-sidebar-foreground truncate">
+                  {user.firstName ?? user.emailAddresses[0]?.emailAddress ?? "Utilizador"}
+                </p>
+              </div>
+              <button
+                onClick={() => signOut()}
+                title="Sair"
+                className="p-1 rounded hover:bg-sidebar-accent/50 text-sidebar-foreground/40 hover:text-sidebar-foreground/80 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           <p className="text-[10px] text-sidebar-foreground/30 text-center">Scout Hub v1.0</p>
         </div>
       </aside>
