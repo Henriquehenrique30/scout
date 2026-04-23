@@ -1,6 +1,6 @@
 import { Link, useSearch } from "wouter";
 import { useState, useMemo, useRef, useEffect } from "react";
-import { Plus, Search, Filter, SlidersHorizontal, X, ChevronDown, Check } from "lucide-react";
+import { Plus, Search, Filter, SlidersHorizontal, X, ChevronDown, Check, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -398,7 +398,15 @@ export default function Players() {
                     <Link href={`/players/${p.id}`}>
                       <span className="font-medium text-foreground hover:text-primary cursor-pointer whitespace-nowrap">{p.name}</span>
                     </Link>
-                    {p.nationality && <p className="text-[10px] text-muted-foreground">{p.nationality}</p>}
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      {p.nationality && <p className="text-[10px] text-muted-foreground">{p.nationality}</p>}
+                      {(p as { source?: string | null }).source === "manual" && (
+                        <span title="Adicionado por visualização" className="inline-flex items-center gap-0.5 text-[9px] text-amber-600/80 font-medium">
+                          <Eye className="w-2.5 h-2.5" />
+                          viz.
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-3 py-2.5"><PositionBadge position={p.position ?? null} /></td>
                   <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap hidden md:table-cell">{p.club ?? "—"}</td>

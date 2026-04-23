@@ -45,6 +45,10 @@ router.post("/players", async (req, res): Promise<void> => {
   const parsed = CreatePlayerBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  const rawBody = req.body as Record<string, unknown>;
+  const foot = typeof rawBody.foot === "string" ? rawBody.foot : null;
+  const source = typeof rawBody.source === "string" ? rawBody.source : "manual";
+
   const [player] = await db.insert(playersTable).values({
     name: parsed.data.name,
     nationality: parsed.data.nationality ?? null,
@@ -54,6 +58,8 @@ router.post("/players", async (req, res): Promise<void> => {
     club: parsed.data.club ?? null,
     contractUntil: parsed.data.contractUntil ?? null,
     status: parsed.data.status,
+    source,
+    foot,
     marketValue: parsed.data.marketValue ?? null,
     photoUrl: parsed.data.photoUrl ?? null,
     notes: parsed.data.notes ?? null,
@@ -138,8 +144,8 @@ router.patch("/players/:id/status", async (req, res): Promise<void> => {
   const id = parseInt(raw, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const { status } = req.body as { status: string | null };
-  const [player] = await db.update(playersTable).set({ status, updatedAt: new Date() })
+  const { status, source } = req.body as { status: string | null; source?: string };
+  const [player] = await db.update(playersTable).set({ status, ...(source !== undefined ? { source } : {}), updatedAt: new Date() })
     .where(eq(playersTable.id, id)).returning();
   if (!player) { res.status(404).json({ error: "Player not found" }); return; }
   res.json(player);

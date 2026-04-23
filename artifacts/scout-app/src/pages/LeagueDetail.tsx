@@ -1,6 +1,6 @@
 import { Link, useLocation, useParams } from "wouter";
 import { useRef, useState, useMemo, useEffect } from "react";
-import { ArrowLeft, FileUp, Pencil, Upload, Globe, Users, X, SlidersHorizontal, Check, Filter, ChevronDown, UserPlus } from "lucide-react";
+import { ArrowLeft, FileUp, Pencil, Upload, Globe, Users, X, SlidersHorizontal, Check, Filter, ChevronDown, UserPlus, Eye, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -148,6 +148,9 @@ export default function LeagueDetail() {
   const [kpiFilters, setKpiFilters] = useState<KpiFilters>({});
   const [showFilters, setShowFilters] = useState(false);
   const [addingId, setAddingId] = useState<number | null>(null);
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [manualForm, setManualForm] = useState({ name: "", position: "", club: "", age: "", foot: "" });
+  const [savingManual, setSavingManual] = useState(false);
 
   const players = league?.players ?? [];
 
@@ -209,7 +212,7 @@ export default function LeagueDetail() {
       const res = await fetch(`/api/players/${playerId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "scouted" }),
+        body: JSON.stringify({ status: "scouted", source: "wyscout" }),
       });
       if (!res.ok) throw new Error("Falha");
       toast({ title: `${playerName} adicionado aos monitorados` });
@@ -218,6 +221,36 @@ export default function LeagueDetail() {
       toast({ title: "Erro ao adicionar jogador", variant: "destructive" });
     } finally {
       setAddingId(null);
+    }
+  };
+
+  const handleAddManual = async () => {
+    if (!manualForm.name.trim()) { toast({ title: "Nome é obrigatório", variant: "destructive" }); return; }
+    setSavingManual(true);
+    try {
+      const res = await fetch("/api/players", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: manualForm.name.trim(),
+          position: manualForm.position || null,
+          club: manualForm.club || null,
+          age: manualForm.age ? parseInt(manualForm.age, 10) : null,
+          foot: manualForm.foot || null,
+          leagueId: numId,
+          status: "scouted",
+          source: "manual",
+        }),
+      });
+      if (!res.ok) throw new Error("Falha");
+      toast({ title: `${manualForm.name} adicionado à base` });
+      setManualForm({ name: "", position: "", club: "", age: "", foot: "" });
+      setShowManualForm(false);
+      queryClient.invalidateQueries({ queryKey: getGetLeagueQueryKey(numId) });
+    } catch {
+      toast({ title: "Erro ao adicionar jogador", variant: "destructive" });
+    } finally {
+      setSavingManual(false);
     }
   };
 
@@ -375,8 +408,65 @@ export default function LeagueDetail() {
               <Users className="w-4 h-4" />
               Jogadores da Liga
             </CardTitle>
-            <Badge variant="secondary">{filteredPlayers.length} / {league.playerCount}</Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary">{filteredPlayers.length} / {league.playerCount}</Badge>
+              {league.type === "base" && (
+                <Button size="sm" variant={showManualForm ? "secondary" : "outline"} className="h-7 px-2.5 text-xs gap-1" onClick={() => setShowManualForm(!showManualForm)}>
+                  <Plus className="w-3 h-3" />
+                  Adicionar Jogador
+                </Button>
+              )}
+            </div>
           </div>
+
+          {/* Manual add form for base leagues */}
+          {league.type === "base" && showManualForm && (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 mt-1 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
+                  <Eye className="w-3.5 h-3.5" />
+                  Inserção por Visualização
+                </p>
+                <button onClick={() => setShowManualForm(false)} className="text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5" /></button>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                <div className="col-span-2 md:col-span-1">
+                  <label className="text-[10px] text-muted-foreground font-medium block mb-1">Nome *</label>
+                  <Input
+                    className="h-8 text-xs"
+                    placeholder="Nome do jogador"
+                    value={manualForm.name}
+                    onChange={(e) => setManualForm((f) => ({ ...f, name: e.target.value }))}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddManual()}
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-muted-foreground font-medium block mb-1">Posição</label>
+                  <Input className="h-8 text-xs" placeholder="Ex: AMF" value={manualForm.position} onChange={(e) => setManualForm((f) => ({ ...f, position: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="text-[10px] text-muted-foreground font-medium block mb-1">Clube</label>
+                  <Input className="h-8 text-xs" placeholder="Ex: Flamengo" value={manualForm.club} onChange={(e) => setManualForm((f) => ({ ...f, club: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="text-[10px] text-muted-foreground font-medium block mb-1">Idade</label>
+                  <Input className="h-8 text-xs" type="number" placeholder="Ex: 23" value={manualForm.age} onChange={(e) => setManualForm((f) => ({ ...f, age: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="text-[10px] text-muted-foreground font-medium block mb-1">Pé</label>
+                  <Input className="h-8 text-xs" placeholder="direito / esquerdo" value={manualForm.foot} onChange={(e) => setManualForm((f) => ({ ...f, foot: e.target.value }))} />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" className="h-7 text-xs" onClick={handleAddManual} disabled={savingManual || !manualForm.name.trim()}>
+                  {savingManual ? "Salvando..." : "Adicionar"}
+                </Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setShowManualForm(false); setManualForm({ name: "", position: "", club: "", age: "", foot: "" }); }}>
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Search + position filter row */}
           {players.length > 0 && (
