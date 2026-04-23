@@ -6,10 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { useGetLeague, getGetLeagueQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { KPI_GROUPS, KpiFilters, getKpi, getPositionStyle, STATUS_LABELS, primaryPosition } from "@/lib/scout-config";
+import { KPI_GROUPS, KpiFilters, getKpi, getPositionStyle, primaryPosition } from "@/lib/scout-config";
 
 function PositionBadge({ position }: { position: string | null }) {
   const primary = primaryPosition(position);
@@ -77,6 +78,56 @@ function PositionFilterDropdown({
   );
 }
 
+type RangeState = [number, number];
+
+function RangeSliderFilter({
+  label,
+  bounds,
+  value,
+  onChange,
+  unit,
+}: {
+  label: string;
+  bounds: [number, number];
+  value: RangeState;
+  onChange: (v: RangeState) => void;
+  unit?: string;
+}) {
+  const [bMin, bMax] = bounds;
+  const isActive = value[0] > bMin || value[1] < bMax;
+  const noData = bMin === bMax && bMin === 0;
+  return (
+    <div className="flex flex-col gap-1.5 min-w-36">
+      <div className="flex items-center justify-between">
+        <span className={`text-[10px] font-semibold uppercase tracking-wide ${isActive ? "text-primary" : "text-muted-foreground"}`}>{label}</span>
+        {isActive && (
+          <button onClick={() => onChange([bMin, bMax])} className="text-[9px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
+            <X className="w-2.5 h-2.5" />
+          </button>
+        )}
+      </div>
+      {noData ? (
+        <span className="text-[10px] text-muted-foreground/50 italic">sem dados</span>
+      ) : (
+        <>
+          <Slider
+            min={bMin}
+            max={bMax}
+            step={1}
+            value={value}
+            onValueChange={(v) => onChange(v as RangeState)}
+            className="w-full"
+          />
+          <div className="flex justify-between text-[10px] text-muted-foreground">
+            <span>{value[0]}{unit ?? ""}</span>
+            <span>{value[1]}{unit ?? ""}</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function LeagueDetail() {
   const { id } = useParams();
   const numId = parseInt(id ?? "", 10);
@@ -98,6 +149,34 @@ export default function LeagueDetail() {
   const [showFilters, setShowFilters] = useState(false);
   const [addingId, setAddingId] = useState<number | null>(null);
 
+  const players = league?.players ?? [];
+
+  const ageBounds = useMemo<[number, number]>(() => {
+    const vals = players.map((p) => p.age).filter((v): v is number => v != null);
+    if (!vals.length) return [0, 0];
+    return [Math.min(...vals), Math.max(...vals)];
+  }, [players]);
+
+  const minBounds = useMemo<[number, number]>(() => {
+    const vals = players.map((p) => (p as { minutesPlayed?: number | null }).minutesPlayed).filter((v): v is number => v != null);
+    if (!vals.length) return [0, 0];
+    return [Math.min(...vals), Math.max(...vals)];
+  }, [players]);
+
+  const partBounds = useMemo<[number, number]>(() => {
+    const vals = players.map((p) => (p as { matchesPlayed?: number | null }).matchesPlayed).filter((v): v is number => v != null);
+    if (!vals.length) return [0, 0];
+    return [Math.min(...vals), Math.max(...vals)];
+  }, [players]);
+
+  const [ageRange, setAgeRange] = useState<RangeState>(ageBounds);
+  const [minRange, setMinRange] = useState<RangeState>(minBounds);
+  const [partRange, setPartRange] = useState<RangeState>(partBounds);
+
+  useEffect(() => { setAgeRange(ageBounds); }, [ageBounds[0], ageBounds[1]]);
+  useEffect(() => { setMinRange(minBounds); }, [minBounds[0], minBounds[1]]);
+  useEffect(() => { setPartRange(partBounds); }, [partBounds[0], partBounds[1]]);
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) setXlsxFile(file);
@@ -112,7 +191,7 @@ export default function LeagueDetail() {
       const url = `/api/leagues/${numId}/import-xlsx${replaceExisting ? "?replace=true" : ""}`;
       const res = await fetch(url, { method: "POST", body: fd });
       const result = await res.json();
-      const headerInfo = result.detectedHeaders ? ` | Colunas: ${result.detectedHeaders.slice(0,6).join(", ")}...` : "";
+      const headerInfo = result.detectedHeaders ? ` | Colunas: ${result.detectedHeaders.slice(0, 6).join(", ")}...` : "";
       toast({ title: `${result.imported ?? 0} jogadores importados${result.skipped ? `, ${result.skipped} ignorados` : ""}`, description: headerInfo || undefined });
       clearFile();
       setShowImport(false);
@@ -146,9 +225,9 @@ export default function LeagueDetail() {
 
   const allPositions = useMemo(() => {
     const set = new Set<string>();
-    (league?.players ?? []).forEach((p) => { const pp = primaryPosition(p.position); if (pp) set.add(pp); });
+    players.forEach((p) => { const pp = primaryPosition(p.position); if (pp) set.add(pp); });
     return Array.from(set).sort();
-  }, [league?.players]);
+  }, [players]);
 
   const setKpiFilter = (fieldKey: string, side: "min" | "max", value: string) => {
     setKpiFilters((prev) => ({ ...prev, [fieldKey]: { ...prev[fieldKey] ?? { min: "", max: "" }, [side]: value } }));
@@ -156,10 +235,26 @@ export default function LeagueDetail() {
   const clearKpiFilters = () => setKpiFilters({});
   const activeFilterCount = Object.values(kpiFilters).filter((f) => f.min !== "" || f.max !== "").length;
 
+  const hasRangeFilter =
+    ageRange[0] > ageBounds[0] || ageRange[1] < ageBounds[1] ||
+    minRange[0] > minBounds[0] || minRange[1] < minBounds[1] ||
+    partRange[0] > partBounds[0] || partRange[1] < partBounds[1];
+
   const filteredPlayers = useMemo(() => {
-    let list = league?.players ?? [];
+    let list = players;
     if (nameSearch) list = list.filter((p) => p.name.toLowerCase().includes(nameSearch.toLowerCase()));
     if (positionsFilter.length > 0) list = list.filter((p) => { const pp = primaryPosition(p.position); return pp && positionsFilter.includes(pp); });
+
+    if (ageBounds[0] !== ageBounds[1]) {
+      list = list.filter((p) => { const v = p.age; if (v == null) return true; return v >= ageRange[0] && v <= ageRange[1]; });
+    }
+    if (minBounds[0] !== minBounds[1]) {
+      list = list.filter((p) => { const v = (p as { minutesPlayed?: number | null }).minutesPlayed; if (v == null) return true; return v >= minRange[0] && v <= minRange[1]; });
+    }
+    if (partBounds[0] !== partBounds[1]) {
+      list = list.filter((p) => { const v = (p as { matchesPlayed?: number | null }).matchesPlayed; if (v == null) return true; return v >= partRange[0] && v <= partRange[1]; });
+    }
+
     if (activeGroup) {
       for (const field of activeGroup.fields) {
         const f = kpiFilters[field.key];
@@ -177,7 +272,7 @@ export default function LeagueDetail() {
       }
     }
     return list;
-  }, [league?.players, nameSearch, positionsFilter, activeGroup, kpiFilters]);
+  }, [players, nameSearch, positionsFilter, ageRange, minRange, partRange, ageBounds, minBounds, partBounds, activeGroup, kpiFilters]);
 
   if (isLoading) return <div className="p-6"><Skeleton className="h-96" /></div>;
   if (!league) return <div className="p-6 text-muted-foreground">Liga não encontrada</div>;
@@ -283,8 +378,8 @@ export default function LeagueDetail() {
             <Badge variant="secondary">{filteredPlayers.length} / {league.playerCount}</Badge>
           </div>
 
-          {/* Filters row */}
-          {(league.players?.length ?? 0) > 0 && (
+          {/* Search + position filter row */}
+          {players.length > 0 && (
             <div className="flex gap-2 flex-wrap items-center pt-2">
               <div className="relative">
                 <Input
@@ -301,8 +396,25 @@ export default function LeagueDetail() {
             </div>
           )}
 
+          {/* Range sliders row */}
+          {players.length > 0 && (
+            <div className="flex gap-6 flex-wrap items-end pt-3 pb-1 border-b border-border/50">
+              <RangeSliderFilter label="Idade" bounds={ageBounds} value={ageRange} onChange={setAgeRange} />
+              <RangeSliderFilter label="Min." bounds={minBounds} value={minRange} onChange={setMinRange} />
+              <RangeSliderFilter label="Part." bounds={partBounds} value={partRange} onChange={setPartRange} />
+              {hasRangeFilter && (
+                <button
+                  onClick={() => { setAgeRange(ageBounds); setMinRange(minBounds); setPartRange(partBounds); }}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground self-end pb-1"
+                >
+                  <X className="w-3 h-3" /> Limpar
+                </button>
+              )}
+            </div>
+          )}
+
           {/* KPI tabs */}
-          {(league.players?.length ?? 0) > 0 && (
+          {players.length > 0 && (
             <div className="flex gap-1 flex-wrap border-b border-border pt-1">
               <button
                 onClick={() => { setActiveKpiGroup(null); clearKpiFilters(); }}
@@ -358,7 +470,7 @@ export default function LeagueDetail() {
         </CardHeader>
 
         <CardContent className="p-0">
-          {!league.players || league.players.length === 0 ? (
+          {players.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <Users className="w-8 h-8 mx-auto mb-2 opacity-30" />
               <p className="text-sm">Nenhum jogador nesta liga.</p>
@@ -378,7 +490,6 @@ export default function LeagueDetail() {
                     <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Pé</th>
                     <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Min.</th>
                     <th className="text-center px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Part.</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Status</th>
                     {activeGroup?.fields.map((f) => (
                       <th key={f.key} className="text-right px-3 py-2.5 text-xs font-semibold text-primary whitespace-nowrap">{f.label}</th>
                     ))}
@@ -404,15 +515,6 @@ export default function LeagueDetail() {
                         <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.foot as string | null) ?? "—"}</td>
                         <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.minutesPlayed as number | null) ?? "—"}</td>
                         <td className="px-4 py-2.5 text-center text-muted-foreground">{(pAny.matchesPlayed as number | null) ?? "—"}</td>
-                        <td className="px-4 py-2.5">
-                          {alreadyMonitored ? (
-                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${STATUS_LABELS[status!]?.className ?? "bg-gray-100 text-gray-600"}`}>
-                              {STATUS_LABELS[status!]?.label ?? status}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground/50">—</span>
-                          )}
-                        </td>
                         {activeGroup?.fields.map((f) => {
                           const val = getKpi(pAny, activeGroup.dbKey, f.key);
                           return (
