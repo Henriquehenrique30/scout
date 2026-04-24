@@ -19,6 +19,7 @@ const KPI_HEADER_MAP: Record<string, KpiMapping> = {
   "Golos/90": { group: "kpiAttack", key: "goals90" },
   "xG/90": { group: "kpiAttack", key: "xg90" },
   "xG per 90": { group: "kpiAttack", key: "xg90" },
+  "Golos esperados/90": { group: "kpiAttack", key: "xg90" },
   "Shots/90": { group: "kpiAttack", key: "shots90" },
   "Remates/90": { group: "kpiAttack", key: "shots90" },
   "Shots on target, %": { group: "kpiAttack", key: "shotsOnTargetPct" },
@@ -30,6 +31,7 @@ const KPI_HEADER_MAP: Record<string, KpiMapping> = {
   "Assistências/90": { group: "kpiCreation", key: "assists90" },
   "xA/90": { group: "kpiCreation", key: "xA90" },
   "xA per 90": { group: "kpiCreation", key: "xA90" },
+  "Assistências esperadas/90": { group: "kpiCreation", key: "xA90" },
   "Key passes/90": { group: "kpiCreation", key: "keyPasses90" },
   "Passes chave/90": { group: "kpiCreation", key: "keyPasses90" },
   "Crosses/90": { group: "kpiCreation", key: "crosses90" },
@@ -38,6 +40,7 @@ const KPI_HEADER_MAP: Record<string, KpiMapping> = {
   "Cruzamentos certos, %": { group: "kpiCreation", key: "crossesAccuratePct" },
   "Passes to penalty area/90": { group: "kpiCreation", key: "penAreaPasses90" },
   "Passes para área de penálti/90": { group: "kpiCreation", key: "penAreaPasses90" },
+  "Passes para a área de penálti/90": { group: "kpiCreation", key: "penAreaPasses90" },
   // Passes
   "Passes/90": { group: "kpiPasses", key: "passes90" },
   "Accurate passes, %": { group: "kpiPasses", key: "passesAccuratePct" },
@@ -72,6 +75,7 @@ const KPI_HEADER_MAP: Record<string, KpiMapping> = {
   "Duelos defensivos ganhos, %": { group: "kpiDefense", key: "defensiveDuelsWonPct" },
   "Aerial duels/90": { group: "kpiDefense", key: "aerialDuels90" },
   "Duelos aéreos/90": { group: "kpiDefense", key: "aerialDuels90" },
+  "Duelos aérios/90": { group: "kpiDefense", key: "aerialDuels90" },
   "Aerial duels won, %": { group: "kpiDefense", key: "aerialDuelsWonPct" },
   "Duelos aéreos ganhos, %": { group: "kpiDefense", key: "aerialDuelsWonPct" },
   // Discipline
