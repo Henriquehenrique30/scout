@@ -176,7 +176,7 @@ export default function PlayerEdit() {
           nationality: data.nationality || null,
           position: data.position || null,
           age: data.age ? parseInt(data.age, 10) : null,
-          leagueId: data.leagueId ? parseInt(data.leagueId, 10) : null,
+          leagueId: data.leagueId && data.leagueId !== "none" ? parseInt(data.leagueId, 10) : null,
           club: data.club || null,
           contractUntil: data.contractUntil || null,
           status: data.status,
@@ -243,9 +243,10 @@ export default function PlayerEdit() {
                 <FormField control={form.control} name="leagueId" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Liga</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value} key={`league-${field.value}-${leagues?.length ?? 0}`}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger></FormControl>
                       <SelectContent>
+                        <SelectItem value="none">— Sem liga —</SelectItem>
                         {leagues?.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
